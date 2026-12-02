@@ -51,3 +51,17 @@
 
 - Product ownership update: expanded the existing daily 09:00 automation to require an isolated browser walkthrough from fictional customer brief through PDF export, separate UX and technical findings, weekly public-product research, and before/after evidence for UI changes. Added root `AGENTS.md`; revised vision and roadmap around the brief + cost sheet + itinerary goal. No product UI or production data changed in this documentation update.
 - Validation of this documentation update: typecheck passed, 62/62 tests passed, and the production build passed. The first scheduled end-to-end browser walkthrough has not run yet.
+
+
+## 2026-12-02
+
+### Product experience
+
+- Used an isolated localhost build with a fictional “Oxford STEM Exchange” proposal: created a new project, entered destination/audience/4-day duration, edited two itinerary cells, set £1,250 per student, selected one educational-activities inclusion, checked the five-page preview, and triggered PDF export. The export dialog closed after generation; the downloaded file itself was not inspected.
+- The editor presents an explicit warning when changing duration and retains quote/terms. In this clean browser profile, the resource library had no shared attractions or class templates, so those could not be selected. At the observed 699 CSS px viewport, split preview was disabled and focused editing filled the editor area. No click/time benchmark or before/after pair was captured.
+
+### Technical reliability
+
+- The local app loaded and autosaved the fictional project; cloud credentials were absent, so the walkthrough remained local-only and did not touch production Supabase. Local test version was the workspace checkout at `8dd9b01`, not the latest PR #7 head; its changes do not verify PR #7’s desktop layout.
+- Browser automation did load localhost. The browser viewport was too narrow to evaluate desktop split-screen; local dev server initially was not running and was started for this review. No production data changed.
+- PR #7 remains a draft: https://github.com/313hey/maple-leaf-proposal-studio/pull/7. Latest head at review: `446f4b9006c988171dd6eaa1c80935229a55aae8`. Desktop split-screen visual acceptance remains outstanding.
