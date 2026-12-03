@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import 'fake-indexeddb/auto';
-import {blankProject,hasPendingProject,loadAllProjectsForBackup,loadLocalProjects,loadLocalProjectsForBackup,loadProjectDetail,loadProjectList,projectListItem,saveProjectLocally} from '../src/project-store.ts';
+import {blankProject,hasPendingProject,loadAllProjectsForBackup,loadCachedProjectDirectory,loadLocalProjects,loadLocalProjectsForBackup,loadProjectDetail,loadProjectList,projectListItem,saveProjectLocally,saveProjects} from '../src/project-store.ts';
 import {makeProjectBackup,parseProjectBackup} from '../src/project-backup.ts';
 import {pendingSyncDecision,reconcileProjectDirectory} from '../src/project-reconcile.ts';
 
@@ -25,6 +25,25 @@ test('方案摘要对象不包含其他项目的内容',()=>{
  assert.equal(projectListItem(first).coverImage,'');
  assert.equal(projectListItem(second).coverImage,'');
  assert.notEqual(projectListItem(first).id,projectListItem(second).id);
+});
+
+test('轻量本机目录缓存保留列表信息，不复制图片、报价或行程',async()=>{
+ const previous=globalThis.localStorage,values=new Map();
+ globalThis.localStorage={getItem:key=>values.get(key)||null,setItem:(key,value)=>values.set(key,String(value))};
+ try{
+  const project={...blankProject(),name:'Cached list entry',destination:'Shenzhen',startDate:'2026-12-10',nights:5,audience:'Secondary school',groupSize:'18 students',fee:'8900',coverImage:'data:image/png;base64,large',days:Array.from({length:6},(_,i)=>({title:'',morning:i===0?'Long itinerary':'',afternoon:'',evening:''}))};
+  await saveProjectLocally(project,false);
+  const [row]=loadCachedProjectDirectory();
+  assert.equal(row.id,project.id);assert.equal(row.destination,'Shenzhen');assert.equal(row.startDate,'2026-12-10');assert.equal(row.nights,5);assert.equal(row.groupSize,'18 students');
+  assert.equal(row.coverImage,'');assert.equal(row.fee,'');assert.equal(row.days[0].morning,'');
+  const encoded=values.get('maple-leaf-project-directory-v1');
+  assert.equal(encoded.includes('base64'),false);assert.equal(encoded.includes('Long itinerary'),false);
+  await saveProjectLocally({...project,name:'Renamed cached entry',updatedAt:new Date(Date.now()+1000).toISOString()},false);
+  assert.equal(loadCachedProjectDirectory()[0].name,'Renamed cached entry');
+  const other={...blankProject(),name:'Unrelated proposal'};
+  await saveProjects([other]);
+  assert.equal(new Set(loadCachedProjectDirectory().map(item=>item.id)).size,2);
+ }finally{if(previous===undefined)delete globalThis.localStorage;else globalThis.localStorage=previous}
 });
 
 test('云端已删除的旧方案从目录移除，但未同步的本机编辑与新方案保留',()=>{
