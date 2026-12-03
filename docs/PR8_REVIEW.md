@@ -48,7 +48,7 @@ Legacy v3 → v4 one-time startup, synthetic 1 MiB images: 50 records 717 ms / 1
 
 Main remains `0a838d230716e070c112a8d1aea5bc33de5774ad`; PR #7 remains `b00d2fd2ba06cc93fd183b7e8cf632b014841fe7`. PR #7 was inspected in a detached checkout, without modifying its branch. At actual 1440×1000 desktop size, split mode displayed a 566 px editing pane, 656 px preview and 142 px chapter navigation. Screenshot visually confirms both panes are visible. This checks cover-editor layout only; wide itinerary/class editing, narrower laptop widths and the complete workflow still need acceptance.
 
-After PR #8 is approved and merged, merge updated `main` into PR #7's branch (or rebase by agreement), preserving PR #8's startup/cache code and PR #7's breakpoint/layout changes. Then run typecheck/build and the focused desktop layout interactions on that combined version. A `git merge-tree` dry run against current committed branch tips was clean; this is not production deployment approval. No branch was merged or deployed during review.
+After PR #8 is approved and merged, merge updated `main` into PR #7's branch (or rebase by agreement), preserving PR #8's startup/cache code and PR #7's breakpoint/layout changes. Then run typecheck/build and the focused desktop layout interactions on that combined version. The final `git merge-tree` dry run found conflicts in two preference/breakpoint blocks of `src/main.tsx`: retain PR #8’s guarded LocalStorage get/set calls and PR #7’s 1024 px cutoff plus `(max-width:1023px)` listener. Preserve the rest of PR #8’s startup flow and PR #7’s workspace CSS. Resolve those two blocks when updating PR #7; current branches are not automatically merge-compatible. No branch was merged or deployed during review.
 
 ## Evidence
 
