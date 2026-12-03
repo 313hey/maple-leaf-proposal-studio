@@ -65,3 +65,17 @@
 - The local app loaded and autosaved the fictional project; cloud credentials were absent, so the walkthrough remained local-only and did not touch production Supabase. Local test version was the workspace checkout at `8dd9b01`, not the latest PR #7 head; its changes do not verify PR #7’s desktop layout.
 - Browser automation did load localhost. The browser viewport was too narrow to evaluate desktop split-screen; local dev server initially was not running and was started for this review. No production data changed.
 - PR #7 remains a draft: https://github.com/313hey/maple-leaf-proposal-studio/pull/7. Latest head at review: `446f4b9006c988171dd6eaa1c80935229a55aae8`. Desktop split-screen visual acceptance remains outstanding.
+
+
+## 2026-12-03
+
+### Product experience
+
+- PR #7's central question remains unresolved: at 699–787 CSS px the split mode is unavailable, so the desktop two-pane editing experience and its effect on real work cannot be accepted based on current evidence. No user-visible before/after screenshots or step/time comparison are available for this date.
+- Next useful review: use a controllable desktop browser at a true laptop viewport, compare edit/preview on the same fictional task, and reject the split if either pane becomes cramped. Existing narrow-screen fallback should remain.
+
+### Technical reliability
+
+- Latest main is `0a838d230716e070c112a8d1aea5bc33de5774ad`; PR #7 is open as draft at the current review head before this log update. PR #3 is confirmed merged. PR #5 remains the separate roadmap/intake draft, so no overlapping roadmap change was made here.
+- Browser environment connection timed out before the app could be opened. No code, proposal data, images, production Supabase data, or deployment was changed. No new tests were run today; prior 62/62 results belong to the local `8dd9b01` checkout, not the PR #7 head.
+- PR #7: https://github.com/313hey/maple-leaf-proposal-studio/pull/7. Desktop validation remains outstanding.
