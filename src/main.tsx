@@ -23,7 +23,7 @@ import {learningDisplay} from './attraction-layout';
 import type { AttractionSnapshot } from './attractions-types';
 import './attractions.css';
 import type { Highlight } from './proposal-types';
-import { blankProject, getActiveProjectId, hasPendingProject, loadCachedProjectDirectory, loadLocalProjects, loadLocalProjectsForBackup, loadProjects, loadProjectList, loadProjectListFromCache, loadProjectDetail, loadAllProjectsForBackup, projectListItem, retryPendingProjects, ProjectCloudSaveError, removeProject, saveProjects, saveProject, saveProjectLocally, setActiveProjectId, type ProjectData, type ProjectListItem } from './project-store';
+import { blankProject, getActiveProjectId, hasPendingProject, loadCachedProjectDirectory, loadLocalProjectDirectory, loadLocalProjectDetail, loadLocalProjectsForBackup, loadProjects, loadProjectList, loadProjectListFromCache, loadProjectDetail, loadAllProjectsForBackup, projectListItem, retryPendingProjects, ProjectCloudSaveError, removeProject, saveProjects, saveProject, saveProjectLocally, setActiveProjectId, type ProjectData, type ProjectListItem } from './project-store';
 import './export.css';
 import './studio-ui.css';
 import './workflow-ui.css';
@@ -63,12 +63,12 @@ function App() {
   const [durationNotice,setDurationNotice]=useState('');
   const [itineraryMode,setItineraryMode]=useState<'table'|'detail'>('table');
   const [compactWorkspace,setCompactWorkspace]=useState(()=>window.innerWidth<900);
-  const [workspaceMode,setWorkspaceMode]=useState<'edit'|'split'|'preview'>(()=>{const saved=localStorage.getItem('maple-studio-workspace-mode');return saved==='edit'||saved==='preview'?saved:window.innerWidth<900?'edit':'split'});
+  const [workspaceMode,setWorkspaceMode]=useState<'edit'|'split'|'preview'>(()=>{let saved:string|null=null;try{saved=localStorage.getItem('maple-studio-workspace-mode')}catch{};return saved==='edit'||saved==='preview'?saved:window.innerWidth<900?'edit':'split'});
   const [contentLibraryOpen,setContentLibraryOpen]=useState(false);
   const [classLibraryOpen,setClassLibraryOpen]=useState(false),[saveClassOpen,setSaveClassOpen]=useState(false),[classMessage,setClassMessage]=useState('');
   const projectMenu=useRef<HTMLDetailsElement>(null);
   useEffect(()=>{const close=(event:PointerEvent)=>{if(projectMenu.current&&!projectMenu.current.contains(event.target as Node))projectMenu.current.open=false};const escape=(event:KeyboardEvent)=>{if(event.key==='Escape'&&projectMenu.current)projectMenu.current.open=false};document.addEventListener('pointerdown',close);document.addEventListener('keydown',escape);return ()=>{document.removeEventListener('pointerdown',close);document.removeEventListener('keydown',escape)}},[]);
-  useEffect(()=>{localStorage.setItem('maple-studio-workspace-mode',workspaceMode)},[workspaceMode]);
+  useEffect(()=>{try{localStorage.setItem('maple-studio-workspace-mode',workspaceMode)}catch{}},[workspaceMode]);
   useEffect(()=>{const media=window.matchMedia('(max-width:899px)');const update=()=>{setCompactWorkspace(media.matches);if(media.matches)setWorkspaceMode(mode=>mode==='split'?'edit':mode)};media.addEventListener('change',update);return ()=>media.removeEventListener('change',update)},[]);
   const [settingsOpen,setSettingsOpen]=useState(false);
   const [section, setSection] = useState<Section>('Overview');
@@ -153,18 +153,20 @@ function App() {
     loadedVersions.current.set(bootProject.id,bootProject.updatedAt);
     setHydrated(true);
     const summariesPromise:Promise<ProjectCloudSummary[]>|undefined=cloudEnabled?loadCloudProjectSummaries():undefined;
+    void summariesPromise?.catch(()=>{});
     void (async()=>{
       let local:ProjectData[]=[];
-      try{local=(await loadLocalProjects()).filter(item=>item.id)}catch(error){bootInteraction.current=false;if(active){setSaveError(error instanceof Error?error.message:String(error));setSaveStatus('error')}return}
+      try{local=(await loadLocalProjectDirectory()).filter(item=>item.id)}catch(error){bootInteraction.current=false;if(active){setSaveError(error instanceof Error?error.message:String(error));setSaveStatus('error')}return}
       if(!active)return;
       const changedBeforeHydration=()=>bootInteraction.current||(currentProjectRef.current.id===bootProject.id&&currentProjectRef.current.updatedAt!==bootProject.updatedAt);
       if(local.length){
         setProjects(local.map(projectListItem));
         if(!changedBeforeHydration()){
           const preferred=local.find(item=>item.id===getActiveProjectId());
-          const selected=(preferred&&hasProjectContent(preferred)?preferred:undefined)||local.find(hasProjectContent)||preferred||local[0];
-          setProject(selected);loadedVersions.current.set(selected.id,selected.updatedAt);dayArchive.current=selected.archivedDays||selected.days;setActiveProjectId(selected.id);setSaveStatus('saved');
-          void hasPendingProject(selected.id).then(pending=>{if(active&&pending&&currentProjectRef.current.id===selected.id)setSaveStatus('local')}).catch(()=>{});
+          const selected=await loadLocalProjectDetail((preferred||local[0]).id);
+          if(!active)return;
+          if(selected&&!changedBeforeHydration()){setProject(selected);loadedVersions.current.set(selected.id,selected.updatedAt);dayArchive.current=selected.archivedDays||selected.days;setActiveProjectId(selected.id);setSaveStatus('saved');
+          void hasPendingProject(selected.id).then(pending=>{if(active&&pending&&currentProjectRef.current.id===selected.id)setSaveStatus('local')}).catch(()=>{});}
         }
       }
       let cloudList:ProjectListItem[]=[];
@@ -186,7 +188,7 @@ function App() {
           setProjectListOpen(true);setSaveStatus('ready');
         }else if(!keepCurrent){
           const selected=list.find(item=>item.id===getActiveProjectId());const old=selected&&local.find(item=>item.id===selected.id);
-          if(selected&&old&&selected.updatedAt>old.updatedAt){const detail=await loadProjectDetail(selected.id);if(active&&detail&&!changedBeforeHydration()&&currentProjectRef.current===old){setProject(detail);loadedVersions.current.set(detail.id,detail.updatedAt);dayArchive.current=detail.archivedDays||detail.days}}
+          if(selected&&old&&selected.updatedAt>old.updatedAt){const detail=await loadProjectDetail(selected.id);if(active&&detail&&!changedBeforeHydration()&&currentProjectRef.current.id===old.id&&currentProjectRef.current.updatedAt===old.updatedAt){setProject(detail);loadedVersions.current.set(detail.id,detail.updatedAt);dayArchive.current=detail.archivedDays||detail.days}}
         }
       }catch(error){const keepCurrent=changedBeforeHydration();bootInteraction.current=false;if(active){if(!local.length&&!keepCurrent&&!cloudList.length){const first=bootProject;try{await saveProjectLocally(first);setProjects([projectListItem(first),...loadCachedProjectDirectory().filter(item=>item.id!==first.id)])}catch(failure){setSaveError(`本机存储失败：${String(failure)}；`)}setSaveStatus('error')}setSaveError(error instanceof Error?error.message:String(error));setSaveStatus('error')}}
     })();
@@ -245,7 +247,7 @@ function App() {
     const token=++activationToken.current;setActiveEditKey(null);setFocusedAttractionId(null);setActiveProjectId(next.id);setProjectListOpen(false);setDurationNotice('');setClassMessage('');
     const apply=(detail:ProjectData)=>{if(token!==activationToken.current)return;setProject(detail);loadedVersions.current.set(detail.id,detail.updatedAt);dayArchive.current=detail.archivedDays||detail.days;setHydrated(true);const first=visibleSections(detail)[0]||'cover';setSelectedDay(0);setSection(chapterFor[first]);setView(first)};
     if(next.id===currentProjectRef.current.id){apply(currentProjectRef.current);return;}
-    if((next as ProjectListItem).summaryOnly){setSaveStatus('loading');void loadProjectDetail(next.id).then(detail=>{if(!detail)throw new Error('无法读取方案详情');apply(detail);setSaveStatus('saved')}).catch(error=>{setSaveError(error instanceof Error?error.message:String(error));setSaveStatus('error')})}else apply(next);
+    if((next as ProjectListItem).summaryOnly){setSaveStatus('loading');void loadProjectDetail(next.id).then(detail=>{if(!detail)throw new Error('无法读取方案详情');if(token!==activationToken.current)return;apply(detail);setSaveStatus('saved')}).catch(error=>{setSaveError(error instanceof Error?error.message:String(error));setSaveStatus('error')})}else apply(next);
   };
   const createProject=()=>{bootInteraction.current=true;if(projectMenu.current)projectMenu.current.open=false;if(hydrated){setProjectListOpen(false);setCreateOpen(true)}};
   const finishCreate=(name:string,type:ProgrammeType,sections:DocumentSection[])=>{const next={...blankProject(),name,title:name,programmeType:type,sectionOrder:sections,hiddenSections:[]};setProjects(current=>[projectListItem(next),...current]);activateProject(next);setCreateOpen(false);};

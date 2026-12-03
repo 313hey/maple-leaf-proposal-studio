@@ -130,3 +130,33 @@ test('重连时仅安全版本可自动同步；远端删除与并发修改保�
  assert.equal(pendingSyncDecision(undefined,'2026-11-19T10:00:00Z',false),'conflict');
  assert.equal(pendingSyncDecision(undefined,undefined,true),'conflict');
 });
+
+test('IndexedDB目录与完整内容原子保存，超过500条仍可枚举，LocalStorage损坏或禁用不丢数据',async()=>{
+ const {loadLocalProjectDirectory,loadLocalProjectDetail,removeProject,getActiveProjectId,setActiveProjectId}=await import('../src/project-store.ts');
+ const previous=globalThis.localStorage;
+ globalThis.localStorage={getItem:()=>'{broken',setItem:()=>{throw new Error('Quota exceeded')}};
+ try{
+  const rows=Array.from({length:501},(_,i)=>({...blankProject(),name:`Directory stress ${i}`,coverImage:'data:image/png;base64,original',fee:'1250'}));
+  await saveProjects(rows);
+  const directory=await loadLocalProjectDirectory();
+  assert.equal(rows.every(row=>directory.some(item=>item.id===row.id)),true);
+  assert.equal(directory.find(item=>item.id===rows[0].id).coverImage,'');
+  assert.deepEqual(await loadLocalProjectDetail(rows[0].id),rows[0]);
+  await removeProject(rows[0].id);
+  assert.equal((await loadLocalProjectDirectory()).some(item=>item.id===rows[0].id),false);
+  await saveProjects([rows[0]]);
+  assert.deepEqual(await loadProjectDetail(rows[0].id),rows[0]);
+  globalThis.localStorage={getItem:()=>{throw new Error('Storage blocked')},setItem:()=>{throw new Error('Storage blocked')}};
+  assert.equal(getActiveProjectId(),null);assert.doesNotThrow(()=>setActiveProjectId(rows[1].id));
+  assert.equal((await loadLocalProjectDetail(rows[1].id)).fee,'1250');
+ }finally{if(previous===undefined)delete globalThis.localStorage;else globalThis.localStorage=previous}
+});
+
+test('明确恢复同ID方案后清除本机删除标记，原图及报价可重新打开',async()=>{
+ const previous=globalThis.localStorage,values=new Map();globalThis.localStorage={getItem:k=>values.get(k)||null,setItem:(k,v)=>values.set(k,String(v))};
+ try{
+  const {removeProject}=await import('../src/project-store.ts');const p={...blankProject(),name:'Restore deleted',coverImage:'data:image/png;base64,original',fee:'9876'};
+  await saveProjectLocally(p,false);await removeProject(p.id);assert.equal(await loadProjectDetail(p.id),undefined);
+  await saveProjects([p]);assert.deepEqual(await loadProjectDetail(p.id),p);
+ }finally{if(previous===undefined)delete globalThis.localStorage;else globalThis.localStorage=previous}
+});

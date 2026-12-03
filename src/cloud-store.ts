@@ -12,7 +12,7 @@ const url=env.VITE_SUPABASE_URL?.trim()||'';
 const key=env.VITE_SUPABASE_ANON_KEY?.trim()||'';
 export const cloudEnabled=Boolean(url&&key);
 const MIGRATION_KEY='maple-studio-cloud-migration-v1-complete';
-export const cloudMigrationComplete=()=>localStorage.getItem(MIGRATION_KEY)==='yes';
+export const cloudMigrationComplete=()=>{try{return localStorage.getItem(MIGRATION_KEY)==='yes'}catch{return false}};
 export const markCloudMigrationComplete=()=>localStorage.setItem(MIGRATION_KEY,'yes');
 const client=cloudEnabled?createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}}):null;
 

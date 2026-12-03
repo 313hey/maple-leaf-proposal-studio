@@ -1,3 +1,7 @@
+# Supplemental review supersedes the local-startup conclusions below
+
+See [PR #8 focused review](PR8_REVIEW.md) for current measurements, browser-local IndexedDB v4 upgrade, and the unresolved multiple-tab stale-write blocker. The report below records the earlier PR implementation snapshot.
+
 # Proposal Studio startup and directory review — 2026-12-03
 
 ## Findings and changes

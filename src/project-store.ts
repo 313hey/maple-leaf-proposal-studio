@@ -64,7 +64,7 @@ const ACTIVE_KEY='maple-leaf-active-project';
 const KNOWN_CLOUD_KEY='maple-leaf-known-cloud-project-versions-v1';
 const REMOTE_DELETED_KEY='maple-leaf-remote-deleted-project-ids-v1';
 const PROJECT_DIRECTORY_KEY='maple-leaf-project-directory-v1';
-const PROJECT_DIRECTORY_LIMIT=500;
+const DIRECTORY_STORE='project-directory';
 // User-requested cleanup tombstones prevent stale browser sync queues from
 // resurrecting these verified-empty drafts after deletion.
 const REMOVED_EMPTY_DRAFT_IDS=new Set([
@@ -96,7 +96,7 @@ function writeProjectDirectory(items:Array<ProjectCloudSummary|ProjectData>):voi
   const rows=items.filter(item=>!REMOVED_EMPTY_DRAFT_IDS.has(item.id)).map(item=>{
    const row=directorySummary(item);
    return {id:row.id,name:row.name,title:row.title,destination:row.destination,createdAt:row.createdAt,updatedAt:row.updatedAt,programmeType:row.programmeType||'',isDemo:Boolean(row.isDemo),startDate:row.startDate||'',nights:row.nights||0,audience:row.audience||'',groupSize:row.groupSize||''};
-  }).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)).slice(0,PROJECT_DIRECTORY_LIMIT);
+  }).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt));
   localStorage.setItem(PROJECT_DIRECTORY_KEY,JSON.stringify(rows));
  }catch{/* The directory cache is an optimization; IndexedDB remains authoritative. */}
 }
@@ -148,13 +148,34 @@ export function database():Promise<IDBDatabase> {
     let settled=false;
     let blockedTimer:number|undefined;
     const fail=(error:Error)=>{if(settled)return;settled=true;if(blockedTimer!==undefined)window.clearTimeout(blockedTimer);connection=undefined;reject(error)};
-    const request=indexedDB.open(DB_NAME,3);
-    request.onupgradeneeded=()=>{for(const name of [STORE,ATTRACTION_STORE,PENDING_PROJECTS])if(!request.result.objectStoreNames.contains(name))request.result.createObjectStore(name,{keyPath:'id'});};
+    const request=indexedDB.open(DB_NAME,4);
+    request.onupgradeneeded=()=>{
+      for(const name of [STORE,ATTRACTION_STORE,PENDING_PROJECTS])if(!request.result.objectStoreNames.contains(name))request.result.createObjectStore(name,{keyPath:'id'});
+      if(!request.result.objectStoreNames.contains(DIRECTORY_STORE)){
+        const directory=request.result.createObjectStore(DIRECTORY_STORE,{keyPath:'id'});
+        // One-time, bounded-memory conversion of legacy caches. Never modify payloads.
+        const cursor=request.transaction!.objectStore(STORE).openCursor();
+        cursor.onsuccess=()=>{const item=cursor.result;if(item){directory.put(directorySummary(item.value));item.continue()}};
+      }
+    };
     request.onblocked=()=>{if(blockedTimer===undefined)blockedTimer=window.setTimeout(()=>fail(new Error('本机存储被另一个打开的工作台占用。请关闭其他 Maple Leaf 标签页后重试；云端方案仍可读取。')),1500)};
     request.onsuccess=()=>{if(settled){request.result.close();return}settled=true;if(blockedTimer!==undefined)window.clearTimeout(blockedTimer);request.result.onversionchange=()=>request.result.close();resolve(request.result)};
     request.onerror=()=>fail(request.error||new Error('无法打开项目存储'));
   });
   return connection;
+}
+
+export async function loadLocalProjectDirectory():Promise<ProjectListItem[]>{
+ const db=await database();
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction([DIRECTORY_STORE,PENDING_PROJECTS],'readonly');
+  const rows=tx.objectStore(DIRECTORY_STORE).getAll(),pending=tx.objectStore(PENDING_PROJECTS).getAllKeys();
+  tx.oncomplete=()=>{const deleted=storedDeletedIds(),ids=new Set(pending.result as string[]);resolve((rows.result as ProjectListItem[]).filter(item=>!REMOVED_EMPTY_DRAFT_IDS.has(item.id)&&(!deleted.has(item.id)||ids.has(item.id))).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)))};
+  tx.onerror=()=>reject(tx.error||new Error('无法读取本机方案目录'));
+ });
+}
+export async function loadLocalProjectDetail(id:string):Promise<ProjectData|undefined>{
+ const db=await database();return new Promise((resolve,reject)=>{const q=db.transaction(STORE,'readonly').objectStore(STORE).get(id);q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error)});
 }
 
 export async function loadLocalProjects():Promise<ProjectData[]> {
@@ -188,7 +209,7 @@ export async function loadProjectList(cached:ProjectData[]=[],summariesPromise?:
  for(const id of result.remoteDeletedIds){deleted.add(id);cloudVersions.delete(id)}
  for(const item of summaries){deleted.delete(item.id);cloudVersions.set(item.id,item.updatedAt);if(!pending.has(item.id))known[item.id]=item.updatedAt}
  storeDeletedIds(deleted);storeVersions(known);
- for(const item of result.newerLocal)await enqueueLocal(()=>markProjectPending(item));
+ for(const item of result.newerLocal){const full=(item as ProjectListItem).summaryOnly?await loadLocalProjectDetail(item.id):item;if(full)await enqueueLocal(()=>markProjectPending(full));}
  writeProjectDirectory(result.items);
  return result.items.map(projectListItem).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt));
 }
@@ -205,8 +226,8 @@ export function loadProjectListFromCache(summariesPromise?:Promise<ProjectCloudS
  return cachedDirectoryRefresh;
 }
 async function loadProjectListFromCacheUnshared(summariesPromise?:Promise<ProjectCloudSummary[]>):Promise<ProjectListItem[]>{
- if(!cloudEnabled)return loadCachedProjectDirectory();
- const cached=loadCachedProjectDirectory();
+ const cached=await loadLocalProjectDirectory();
+ if(!cloudEnabled)return cached;
  const pendingIds=await readPendingProjectIds();
  const pendingRecords=(await Promise.all([...pendingIds].map(readPendingProject))).filter((item):item is ProjectData=>Boolean(item));
  const summaries=(await (summariesPromise||loadCloudProjectSummaries())).filter(item=>!REMOVED_EMPTY_DRAFT_IDS.has(item.id));
@@ -282,8 +303,9 @@ export async function loadProjects():Promise<ProjectData[]> {
 async function writeProject(project:ProjectData,queueForCloud=cloudEnabled):Promise<void> {
   const db=await database();
   return new Promise((resolve,reject)=>{
-    const tx=db.transaction(queueForCloud?[STORE,PENDING_PROJECTS]:[STORE],'readwrite');
+    const tx=db.transaction(queueForCloud?[STORE,PENDING_PROJECTS,DIRECTORY_STORE]:[STORE,DIRECTORY_STORE],'readwrite');
     tx.objectStore(STORE).put(project);
+    tx.objectStore(DIRECTORY_STORE).put(directorySummary(project));
     if(queueForCloud)tx.objectStore(PENDING_PROJECTS).put(project);
     tx.oncomplete=()=>resolve();
     tx.onerror=()=>reject(tx.error||new Error('无法保存项目'));
@@ -332,8 +354,8 @@ export async function saveProject(project:ProjectData):Promise<void>{let localEr
 async function eraseProject(id:string):Promise<void> {
   const db=await database();
   return new Promise((resolve,reject)=>{
-    const tx=db.transaction(STORE,'readwrite');
-    tx.objectStore(STORE).delete(id);
+    const tx=db.transaction([STORE,DIRECTORY_STORE],'readwrite');
+    tx.objectStore(STORE).delete(id);tx.objectStore(DIRECTORY_STORE).delete(id);
     tx.oncomplete=()=>resolve();
     tx.onerror=()=>reject(tx.error||new Error('无法删除项目'));
   });
@@ -342,8 +364,8 @@ async function purgeProjectCache(ids:string[]):Promise<void>{if(!ids.length)retu
 
 export async function removeProject(id:string):Promise<void>{if(cloudEnabled)await enqueueCloud(()=>deleteCloudRecords('studio_projects',[id]));const deleted=storedDeletedIds();deleted.add(id);storeDeletedIds(deleted);await enqueueLocal(async()=>{await eraseProject(id);await clearProjectPending(id);writeProjectDirectory(loadCachedProjectDirectory().filter(item=>item.id!==id))});}
 
-export function getActiveProjectId():string|null {return localStorage.getItem(ACTIVE_KEY);}
-export function setActiveProjectId(id:string):void {localStorage.setItem(ACTIVE_KEY,id);}
+export function getActiveProjectId():string|null {try{return localStorage.getItem(ACTIVE_KEY)}catch{return null}}
+export function setActiveProjectId(id:string):void {try{localStorage.setItem(ACTIVE_KEY,id)}catch{}}
 
-async function saveLocalProjects(items:ProjectData[],replace=false,queueForCloud=false):Promise<void>{const db=await database();await new Promise<void>((resolve,reject)=>{const stores=queueForCloud&&cloudEnabled?[STORE,PENDING_PROJECTS]:[STORE];const tx=db.transaction(stores,'readwrite');const store=tx.objectStore(STORE);if(replace)store.clear();for(const item of items){store.put(item);if(queueForCloud&&cloudEnabled)tx.objectStore(PENDING_PROJECTS).put(item)}tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error||new Error('恢复失败，未保存任何项目'));tx.onabort=()=>reject(tx.error||new Error('恢复中断，未保存任何项目'));});}
-export async function saveProjects(items:ProjectData[]):Promise<void>{await enqueueLocal(async()=>{await saveLocalProjects(items,false,true);writeProjectDirectory([...items,...loadCachedProjectDirectory().filter(row=>!items.some(item=>item.id===row.id))])});if(cloudEnabled)try{await enqueueCloud(async()=>{await saveCloudRecords('studio_projects',items);for(const item of items)await clearProjectPending(item.id,item.updatedAt)})}catch(error){throw new ProjectCloudSaveError(error)}}
+async function saveLocalProjects(items:ProjectData[],replace=false,queueForCloud=false):Promise<void>{const db=await database();await new Promise<void>((resolve,reject)=>{const stores=queueForCloud&&cloudEnabled?[STORE,PENDING_PROJECTS,DIRECTORY_STORE]:[STORE,DIRECTORY_STORE];const tx=db.transaction(stores,'readwrite');const store=tx.objectStore(STORE);if(replace){store.clear();tx.objectStore(DIRECTORY_STORE).clear()}for(const item of items){store.put(item);tx.objectStore(DIRECTORY_STORE).put(directorySummary(item));if(queueForCloud&&cloudEnabled)tx.objectStore(PENDING_PROJECTS).put(item)}tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error||new Error('恢复失败，未保存任何项目'));tx.onabort=()=>reject(tx.error||new Error('恢复中断，未保存任何项目'));});}
+export async function saveProjects(items:ProjectData[]):Promise<void>{await enqueueLocal(async()=>{await saveLocalProjects(items,false,true);const deleted=storedDeletedIds();for(const item of items)deleted.delete(item.id);storeDeletedIds(deleted);writeProjectDirectory([...items,...loadCachedProjectDirectory().filter(row=>!items.some(item=>item.id===row.id))])});if(cloudEnabled)try{await enqueueCloud(async()=>{await saveCloudRecords('studio_projects',items);for(const item of items)await clearProjectPending(item.id,item.updatedAt)})}catch(error){throw new ProjectCloudSaveError(error)}}
