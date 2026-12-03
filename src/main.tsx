@@ -14,10 +14,7 @@ import { buildItineraryPages, ItinerarySheet, resolvedLayout, type DayData, type
 import { ClauseEditor, StructuredPricingPage, type ClauseKind, type ClauseLanguage } from './clauses';
 import { DateField } from './DateField';
 import { SampleClassEditor, SampleClassPage } from './sample-class';
-import { createDocx, createPdf, download, fileBase, type ExportData } from './export';
-import { ExportDialog } from './ExportDialog';
-import { ProjectListDialog } from './ProjectListDialog';
-import { AttractionsLibrary } from './AttractionsLibrary';
+import type { ExportData } from './export';
 import {applyAttractionSelection} from './attraction-selection';
 import { AttractionsSection, AttractionsPage } from './AttractionsSection';
 import { snapshotAttraction } from './attractions-types';
@@ -26,7 +23,7 @@ import {learningDisplay} from './attraction-layout';
 import type { AttractionSnapshot } from './attractions-types';
 import './attractions.css';
 import type { Highlight } from './proposal-types';
-import { blankProject, getActiveProjectId, hasPendingProject, loadLocalProjects, loadLocalProjectsForBackup, loadProjects, loadProjectList, loadProjectDetail, loadAllProjectsForBackup, projectListItem, retryPendingProjects, ProjectCloudSaveError, removeProject, saveProjects, saveProject, saveProjectLocally, setActiveProjectId, type ProjectData, type ProjectListItem } from './project-store';
+import { blankProject, getActiveProjectId, hasPendingProject, loadCachedProjectDirectory, loadLocalProjectDirectory, loadLocalProjectDetail, loadLocalProjectsForBackup, loadProjects, loadProjectList, loadProjectListFromCache, loadProjectDetail, loadAllProjectsForBackup, projectListItem, retryPendingProjects, ProjectCloudSaveError, removeProject, saveProjects, saveProject, saveProjectLocally, setActiveProjectId, type ProjectData, type ProjectListItem } from './project-store';
 import './export.css';
 import './studio-ui.css';
 import './workflow-ui.css';
@@ -38,10 +35,8 @@ import { ProjectBackupPanel } from './ProjectBackupPanel';
 import { programPages } from './itinerary-data';
 import './brand.css';
 import './workspace.css';
-import {ContentLibrary} from './ContentLibrary';
-import {ClassTemplateLibrary,SaveClassTemplateDialog} from './ClassTemplateLibrary';
 import {CloudSyncPanel} from './CloudSyncPanel';
-import {cloudEnabled,subscribeCloudTable} from './cloud-store';
+import {cloudEnabled,loadCloudProjectSummaries,subscribeCloudTable,type ProjectCloudSummary} from './cloud-store';
 import {readImage} from './image-utils';
 import {hasClassContent,type SampleClassData} from './sample-class-data';
 import './class-library.css';
@@ -50,6 +45,12 @@ import './attraction-pages.css';
 import './cloud-sync.css';
 import {resolvePreviewEditLocation} from './preview-edit';
 const NO_ATTRACTIONS:AttractionSnapshot[]=[];
+const LazyExportDialog=React.lazy(async()=>{const module=await import('./ExportDialog');return {default:module.ExportDialog};});
+const LazyProjectListDialog=React.lazy(async()=>{const module=await import('./ProjectListDialog');return {default:module.ProjectListDialog};});
+const LazyAttractionsLibrary=React.lazy(async()=>{const module=await import('./AttractionsLibrary');return {default:module.AttractionsLibrary};});
+const LazyContentLibrary=React.lazy(async()=>{const module=await import('./ContentLibrary');return {default:module.ContentLibrary};});
+const LazyClassTemplateLibrary=React.lazy(async()=>{const module=await import('./ClassTemplateLibrary');return {default:module.ClassTemplateLibrary};});
+const LazySaveClassTemplateDialog=React.lazy(async()=>{const module=await import('./ClassTemplateLibrary');return {default:module.SaveClassTemplateDialog};});
 
 type Section = 'Overview' | 'Highlights' | 'Attractions' | 'Learning objectives' | 'Daily itinerary' | 'Sample class' | 'Pricing & details';
 type Day = DayData;
@@ -62,24 +63,25 @@ function App() {
   const [durationNotice,setDurationNotice]=useState('');
   const [itineraryMode,setItineraryMode]=useState<'table'|'detail'>('table');
   const [compactWorkspace,setCompactWorkspace]=useState(()=>window.innerWidth<900);
-  const [workspaceMode,setWorkspaceMode]=useState<'edit'|'split'|'preview'>(()=>{const saved=localStorage.getItem('maple-studio-workspace-mode');return saved==='edit'||saved==='preview'?saved:window.innerWidth<900?'edit':'split'});
+  const [workspaceMode,setWorkspaceMode]=useState<'edit'|'split'|'preview'>(()=>{let saved:string|null=null;try{saved=localStorage.getItem('maple-studio-workspace-mode')}catch{};return saved==='edit'||saved==='preview'?saved:window.innerWidth<900?'edit':'split'});
   const [contentLibraryOpen,setContentLibraryOpen]=useState(false);
   const [classLibraryOpen,setClassLibraryOpen]=useState(false),[saveClassOpen,setSaveClassOpen]=useState(false),[classMessage,setClassMessage]=useState('');
   const projectMenu=useRef<HTMLDetailsElement>(null);
   useEffect(()=>{const close=(event:PointerEvent)=>{if(projectMenu.current&&!projectMenu.current.contains(event.target as Node))projectMenu.current.open=false};const escape=(event:KeyboardEvent)=>{if(event.key==='Escape'&&projectMenu.current)projectMenu.current.open=false};document.addEventListener('pointerdown',close);document.addEventListener('keydown',escape);return ()=>{document.removeEventListener('pointerdown',close);document.removeEventListener('keydown',escape)}},[]);
-  useEffect(()=>{localStorage.setItem('maple-studio-workspace-mode',workspaceMode)},[workspaceMode]);
+  useEffect(()=>{try{localStorage.setItem('maple-studio-workspace-mode',workspaceMode)}catch{}},[workspaceMode]);
   useEffect(()=>{const media=window.matchMedia('(max-width:899px)');const update=()=>{setCompactWorkspace(media.matches);if(media.matches)setWorkspaceMode(mode=>mode==='split'?'edit':mode)};media.addEventListener('change',update);return ()=>media.removeEventListener('change',update)},[]);
   const [settingsOpen,setSettingsOpen]=useState(false);
   const [section, setSection] = useState<Section>('Overview');
   const [view, setView] = useState<'cover' | 'overview' | 'highlights' | 'attractions' | 'itinerary' | 'program' | 'sample' | 'pricing' | 'all'>('cover');
   const [project, setProject] = useState<ProjectData>(starterProject);
   const currentProjectRef=useRef(project);currentProjectRef.current=project;
-  const [projects, setProjects] = useState<ProjectListItem[]>([]);
+  const [projects, setProjects] = useState<ProjectListItem[]>(loadCachedProjectDirectory);
   const [hydrated, setHydrated] = useState(false);
-  const [saveStatus, setSaveStatus] = useState<'loading'|'saving'|'saved'|'local'|'error'>('loading');
+  const [saveStatus, setSaveStatus] = useState<'loading'|'saving'|'saved'|'local'|'error'|'ready'>('loading');
   const [saveError,setSaveError]=useState('');
   const loadedVersions=useRef(new Map<string,string>());
   const activationToken=useRef(0);
+  const bootInteraction=useRef(false);
   const [projectListOpen, setProjectListOpen] = useState(false);
   const [libraryOpen,setLibraryOpen]=useState(false);
   const [libraryMode,setLibraryMode]=useState<'manage'|'select'|'replace'>('manage');
@@ -147,19 +149,49 @@ function App() {
   },[activeEditKey,section,view,selectedDay,focusedAttractionId]);
   useEffect(()=>{
     let active=true;
-    void loadLocalProjects().then(async cached=>{
+    const bootProject=currentProjectRef.current;
+    loadedVersions.current.set(bootProject.id,bootProject.updatedAt);
+    setHydrated(true);
+    const summariesPromise:Promise<ProjectCloudSummary[]>|undefined=cloudEnabled?loadCloudProjectSummaries():undefined;
+    void summariesPromise?.catch(()=>{});
+    void (async()=>{
+      let local:ProjectData[]=[];
+      try{local=(await loadLocalProjectDirectory()).filter(item=>item.id)}catch(error){bootInteraction.current=false;if(active){setSaveError(error instanceof Error?error.message:String(error));setSaveStatus('error')}return}
       if(!active)return;
-      const local=cached.filter(item=>item.id);
-      if(local.length){const preferred=local.find(item=>item.id===getActiveProjectId());const selected=(preferred&&hasProjectContent(preferred)?preferred:undefined)||local.find(hasProjectContent)||preferred||local[0];setProjects(local.map(projectListItem));setProject(selected);loadedVersions.current.set(selected.id,selected.updatedAt);dayArchive.current=selected.archivedDays||selected.days;setActiveProjectId(selected.id);setHydrated(true);setSaveStatus('saved');void hasPendingProject(selected.id).then(pending=>{if(active&&pending&&currentProjectRef.current.id===selected.id)setSaveStatus('local')}).catch(()=>{})}
+      const changedBeforeHydration=()=>bootInteraction.current||(currentProjectRef.current.id===bootProject.id&&currentProjectRef.current.updatedAt!==bootProject.updatedAt);
+      if(local.length){
+        setProjects(local.map(projectListItem));
+        if(!changedBeforeHydration()){
+          const preferred=local.find(item=>item.id===getActiveProjectId());
+          const selected=await loadLocalProjectDetail((preferred||local[0]).id);
+          if(!active)return;
+          if(selected&&!changedBeforeHydration()){setProject(selected);loadedVersions.current.set(selected.id,selected.updatedAt);dayArchive.current=selected.archivedDays||selected.days;setActiveProjectId(selected.id);setSaveStatus('saved');
+          void hasPendingProject(selected.id).then(pending=>{if(active&&pending&&currentProjectRef.current.id===selected.id)setSaveStatus('local')}).catch(()=>{});}
+        }
+      }
       let cloudList:ProjectListItem[]=[];
       try{
-        const list=await loadProjectList(local);if(!active)return;cloudList=list;
-        setProjects(list);
+        const list=await loadProjectList(local,summariesPromise);if(!active)return;cloudList=list;
+        const keepCurrent=changedBeforeHydration();
+        bootInteraction.current=false;
+        setProjects(keepCurrent?[projectListItem(currentProjectRef.current),...list.filter(item=>item.id!==currentProjectRef.current.id)]:list);
         void retryPendingProjects().then(result=>{if(!active)return;if(result.conflicts){setSaveError(`${result.conflicts} 份本机方案与云端版本冲突，已保留本机副本，请先备份并核对。`);setSaveStatus('error')}else if(result.failed){setSaveError(`${result.failed} 份方案尚未同步至云端，本机副本仍保留。`);setSaveStatus('error')}else if(result.synced){setSaveError('');setSaveStatus('saved')}}).catch(()=>{});
-        if(!local.length){if(!list.length){const first=starterProject();await saveProjectLocally(first);if(!active)return;setProjects([projectListItem(first)]);setProject(first);loadedVersions.current.set(first.id,first.updatedAt);setActiveProjectId(first.id);setHydrated(true);setSaveStatus('saving');void saveProject(first).then(()=>{if(active)setSaveStatus('saved')}).catch(error=>{if(active){setSaveError(String(error));setSaveStatus('error')}});return}const selected=list.find(item=>item.id===getActiveProjectId())||list[0];const token=activationToken.current;const detail=await loadProjectDetail(selected.id);if(!active||token!==activationToken.current)return;if(!detail)throw new Error('无法读取方案详情');setProject(detail);loadedVersions.current.set(detail.id,detail.updatedAt);dayArchive.current=detail.archivedDays||detail.days;setActiveProjectId(detail.id);setHydrated(true);setSaveStatus('saved')}
-        else {const selected=list.find(item=>item.id===getActiveProjectId());const old=selected&&local.find(item=>item.id===selected.id);if(selected&&old&&selected.updatedAt>old.updatedAt){const detail=await loadProjectDetail(selected.id);if(active&&detail&&currentProjectRef.current===old){setProject(detail);loadedVersions.current.set(detail.id,detail.updatedAt);dayArchive.current=detail.archivedDays||detail.days}}}
-      }catch(error){if(active){if(!local.length){const first=starterProject();let storageError='';try{await saveProjectLocally(first)}catch(failure){storageError=`本机存储失败：${String(failure)}；`}setProjects([projectListItem(first),...cloudList]);setProject(first);loadedVersions.current.set(first.id,first.updatedAt);setActiveProjectId(first.id);setHydrated(true);setSaveError(`${storageError}${error instanceof Error?error.message:String(error)}`)}else setSaveError(error instanceof Error?error.message:String(error));setSaveStatus('error')}}
-    }).catch(error=>{if(active){setSaveError(error instanceof Error?error.message:String(error));setSaveStatus('error');setHydrated(true)}});
+        if(!local.length){
+          if(!list.length){
+            if(keepCurrent)return;
+            const first=bootProject;await saveProjectLocally(first);if(!active)return;setProjects([projectListItem(first)]);setSaveStatus('saving');
+            void saveProject(first).then(()=>{if(active)setSaveStatus('saved')}).catch(error=>{if(active){setSaveError(String(error));setSaveStatus('error')}});return;
+          }
+          if(keepCurrent)return;
+          // On a new browser, show the lightweight directory and let the user
+          // choose a proposal. Do not fetch the first full payload implicitly.
+          setProjectListOpen(true);setSaveStatus('ready');
+        }else if(!keepCurrent){
+          const selected=list.find(item=>item.id===getActiveProjectId());const old=selected&&local.find(item=>item.id===selected.id);
+          if(selected&&old&&selected.updatedAt>old.updatedAt){const detail=await loadProjectDetail(selected.id);if(active&&detail&&!changedBeforeHydration()&&currentProjectRef.current.id===old.id&&currentProjectRef.current.updatedAt===old.updatedAt){setProject(detail);loadedVersions.current.set(detail.id,detail.updatedAt);dayArchive.current=detail.archivedDays||detail.days}}
+        }
+      }catch(error){const keepCurrent=changedBeforeHydration();bootInteraction.current=false;if(active){if(!local.length&&!keepCurrent&&!cloudList.length){const first=bootProject;try{await saveProjectLocally(first);setProjects([projectListItem(first),...loadCachedProjectDirectory().filter(item=>item.id!==first.id)])}catch(failure){setSaveError(`本机存储失败：${String(failure)}；`)}setSaveStatus('error')}setSaveError(error instanceof Error?error.message:String(error));setSaveStatus('error')}}
+    })();
     return ()=>{active=false};
   },[]);
   useEffect(()=>{
@@ -177,7 +209,14 @@ function App() {
   useEffect(()=>{
     if(!hydrated||!cloudEnabled)return;
     let active=true;
-    const unsubscribe=subscribeCloudTable('studio_projects',()=>{void loadLocalProjects().then(local=>loadProjectList(local)).then(async list=>{if(!active)return;setProjects(list);const current=currentProjectRef.current;const latest=list.find(item=>item.id===current.id);if(latest&&latest.updatedAt>current.updatedAt&&saveStatus==='saved'){const detail=await loadProjectDetail(current.id);if(active&&detail&&currentProjectRef.current===current&&detail.updatedAt>current.updatedAt){loadedVersions.current.set(detail.id,detail.updatedAt);setProject(detail)}}}).catch(error=>{if(active){setSaveError(error instanceof Error?error.message:String(error));setSaveStatus('error')}})});
+    const unsubscribe=subscribeCloudTable('studio_projects',change=>{
+      const changed=change.new;
+      if((change.eventType==='INSERT'||change.eventType==='UPDATE')&&changed?.id){
+        const local=loadCachedProjectDirectory().find(item=>item.id===changed.id);
+        if(local&&local.updatedAt>=String(changed.updated_at||''))return; // Ignore our own already-cached echo.
+      }
+      void loadProjectListFromCache().then(async list=>{if(!active)return;setProjects(list);const current=currentProjectRef.current;const latest=list.find(item=>item.id===current.id);if(latest&&latest.updatedAt>current.updatedAt&&saveStatus==='saved'){const detail=await loadProjectDetail(current.id);if(active&&detail&&currentProjectRef.current===current&&detail.updatedAt>current.updatedAt){loadedVersions.current.set(detail.id,detail.updatedAt);setProject(detail)}}}).catch(error=>{if(active){setSaveError(error instanceof Error?error.message:String(error));setSaveStatus('error')}});
+    });
     return()=>{active=false;unsubscribe()};
   },[hydrated,project.id,project.updatedAt,saveStatus]);
   useEffect(()=>{
@@ -188,7 +227,7 @@ function App() {
       if(result.conflicts){setSaveError(`${result.conflicts} 份本机方案与云端版本冲突，已保留本机副本，请先备份并核对。`);setSaveStatus('error')}
       else if(result.failed){setSaveError(`${result.failed} 份方案尚未同步至云端，本机副本仍保留。`);setSaveStatus('error')}
       else if(result.synced){setSaveError('');setSaveStatus('saved')}
-      const list=await loadProjectList(await loadLocalProjects());if(active)setProjects(list);
+      const list=await loadProjectListFromCache();if(active)setProjects(list);
     }).catch(error=>{if(active){setSaveError(error instanceof Error?error.message:String(error));setSaveStatus('error')}})};
     window.addEventListener('online',retry);
     const timer=window.setInterval(retry,60000);
@@ -203,13 +242,14 @@ function App() {
   },[hydrated,projects,project.id,project.updatedAt,saveStatus]);
   const change = (fn: () => void) => fn();
   const activateProject=(next:ProjectData)=>{
+    bootInteraction.current=true;
     if(projectMenu.current)projectMenu.current.open=false;
     const token=++activationToken.current;setActiveEditKey(null);setFocusedAttractionId(null);setActiveProjectId(next.id);setProjectListOpen(false);setDurationNotice('');setClassMessage('');
     const apply=(detail:ProjectData)=>{if(token!==activationToken.current)return;setProject(detail);loadedVersions.current.set(detail.id,detail.updatedAt);dayArchive.current=detail.archivedDays||detail.days;setHydrated(true);const first=visibleSections(detail)[0]||'cover';setSelectedDay(0);setSection(chapterFor[first]);setView(first)};
     if(next.id===currentProjectRef.current.id){apply(currentProjectRef.current);return;}
-    if((next as ProjectListItem).summaryOnly){setSaveStatus('loading');void loadProjectDetail(next.id).then(detail=>{if(!detail)throw new Error('无法读取方案详情');apply(detail);setSaveStatus('saved')}).catch(error=>{setSaveError(error instanceof Error?error.message:String(error));setSaveStatus('error')})}else apply(next);
+    if((next as ProjectListItem).summaryOnly){setSaveStatus('loading');void loadProjectDetail(next.id).then(detail=>{if(!detail)throw new Error('无法读取方案详情');if(token!==activationToken.current)return;apply(detail);setSaveStatus('saved')}).catch(error=>{setSaveError(error instanceof Error?error.message:String(error));setSaveStatus('error')})}else apply(next);
   };
-  const createProject=()=>{if(projectMenu.current)projectMenu.current.open=false;if(hydrated){setProjectListOpen(false);setCreateOpen(true)}};
+  const createProject=()=>{bootInteraction.current=true;if(projectMenu.current)projectMenu.current.open=false;if(hydrated){setProjectListOpen(false);setCreateOpen(true)}};
   const finishCreate=(name:string,type:ProgrammeType,sections:DocumentSection[])=>{const next={...blankProject(),name,title:name,programmeType:type,sectionOrder:sections,hiddenSections:[]};setProjects(current=>[projectListItem(next),...current]);activateProject(next);setCreateOpen(false);};
   const renameProject=async(id:string,name:string)=>{
     const target=id===project.id?project:projects.find(item=>item.id===id);
@@ -284,8 +324,9 @@ function App() {
     if(checks.errors.length){setExportError('请先修正阻止导出的问题。');return;}
     setExportBusy(format);setExportError('');
     try {
-      const blob=format==='pdf'?await createPdf(exportStage.current!):await createDocx(exportData());
-      download(blob,`${fileBase(title)}.${format==='pdf'?'pdf':'docx'}`);
+      const exporter=await import('./export');
+      const blob=format==='pdf'?await exporter.createPdf(exportStage.current!):await exporter.createDocx(exportData());
+      exporter.download(blob,`${exporter.fileBase(title)}.${format==='pdf'?'pdf':'docx'}`);
       setExportOpen(false);
     } catch(error) {setExportError(error instanceof Error?error.message:String(error));}
     finally {setExportBusy(null);}
@@ -299,7 +340,7 @@ function App() {
       <header className="topbar">
         <details className="project-switcher" ref={projectMenu}><summary aria-label="切换项目"><strong>{project.name||'未命名项目'}</strong><ChevronDown size={14}/></summary><div><span>最近方案</span>{projects.slice(0,5).map(item=><button key={item.id} className={item.id===project.id?'current':''} onClick={()=>activateProject(item)}>{item.name||'未命名项目'}</button>)}<button onClick={createProject} disabled={!hydrated}><Plus size={14}/> 新建方案</button><button onClick={()=>{if(projectMenu.current)projectMenu.current.open=false;setProjectListOpen(true)}}>管理所有方案</button></div></details>
         <div className="workspace-modes" role="group" aria-label="工作空间模式">{([['edit','专注编辑',<PanelLeftClose size={14}/>],['split','分栏预览',<LayoutTemplate size={14}/>],['preview','全屏预览',<FileText size={14}/>]] as const).map(([id,label,icon])=><button key={id} aria-pressed={workspaceMode===id} disabled={id==='split'&&compactWorkspace} title={id==='split'&&compactWorkspace?'窄屏请使用专注编辑或全屏预览':label} onClick={()=>setWorkspaceMode(id)}>{icon}<span>{label}</span></button>)}</div>
-        <div className="top-actions"><span className="save-state" role="status" title={saveStatus==='error'?saveError:undefined}><Check size={14}/>{saveStatus==='saved'?'已自动保存':saveStatus==='saving'?'正在保存…':saveStatus==='local'?'仅本机保存，等待云端同步':saveStatus==='loading'?'正在读取项目…':saveError||'保存或同步失败，请查看详情'}</span><details className="mobile-main-menu"><summary aria-label="主导航"><MoreHorizontal size={18}/></summary><div><button onClick={()=>setProjectListOpen(true)}>我的方案</button><button onClick={()=>setContentLibraryOpen(true)}>资源库</button><button onClick={()=>setSettingsOpen(true)}>设置</button></div></details><button className="export-primary" onClick={()=>{setExportError('');setExportOpen(true)}}><FileDown size={16}/> 导出方案</button></div>
+        <div className="top-actions"><span className="save-state" role="status" title={saveStatus==='error'?saveError:undefined}><Check size={14}/>{saveStatus==='saved'?'已自动保存':saveStatus==='saving'?'正在保存…':saveStatus==='local'?'仅本机保存，等待云端同步':saveStatus==='loading'?'正在读取项目…':saveStatus==='ready'?'工作区已就绪，请选择方案':saveError||'保存或同步失败，请查看详情'}</span><details className="mobile-main-menu"><summary aria-label="主导航"><MoreHorizontal size={18}/></summary><div><button onClick={()=>setProjectListOpen(true)}>我的方案</button><button onClick={()=>setContentLibraryOpen(true)}>资源库</button><button onClick={()=>setSettingsOpen(true)}>设置</button></div></details><button className="export-primary" onClick={()=>{setExportError('');setExportOpen(true)}}><FileDown size={16}/> 导出方案</button></div>
       </header>
       <div className={`workspace mode-${workspaceMode} ${(section==='Daily itinerary'&&itineraryMode==='table')||section==='Sample class'?'wide-editor':''}`}>
         <nav className="chapter-nav" aria-label="方案章节"><span>方案内容</span>{navigationSections.map(id=><button key={id} className={activeNavigation===id?'selected':''} onClick={()=>{setActiveEditKey(null);setSection(chapterFor[id]);setView(id)}}>{id==='program'||id==='itinerary'?'行程管理':id==='overview'?'项目概览':SECTION_DEFS.find(([key])=>key===id)![1]}</button>)}<button className="manage-sections" onClick={()=>setStructureOpen(true)}>＋ 管理内容板块</button></nav>
@@ -338,12 +379,14 @@ function App() {
     <div className="export-stage" ref={exportStage} data-attraction-layout-ready={attractionLayout.ready} aria-hidden="true">{orderedPages.map(page=><div key={page.key} data-section={page.section} className={`export-page ${page.landscape?'landscape':''}`}>{page.content}</div>)}</div>
     {createOpen&&<CreateProjectDialog onClose={()=>setCreateOpen(false)} onCreate={finishCreate}/>}
     {structureOpen&&<SectionManager project={project} onClose={()=>setStructureOpen(false)} onChange={(order,hidden)=>{setProject(current=>({...current,sectionOrder:order,hiddenSections:hidden,updatedAt:new Date().toISOString()}));const visible=order.filter(id=>!hidden.includes(id));const next=visible.find(id=>id===view)||visible.find(id=>chapterFor[id]===section)||visible[0];if(next){setSection(chapterFor[next]);setView(next)}else setView('all');}}/>}
-    {classLibraryOpen&&<ClassTemplateLibrary onClose={()=>setClassLibraryOpen(false)} onApply={applyClassTemplate}/>}
-    {saveClassOpen&&<SaveClassTemplateDialog data={sampleClass} projectName={project.name} onClose={()=>setSaveClassOpen(false)} onSaved={name=>{setSaveClassOpen(false);setClassMessage(`已保存为课表模板「${name}」。`);}}/>}
-    {contentLibraryOpen&&<ContentLibrary project={project} onClose={()=>setContentLibraryOpen(false)} onAttractions={()=>{setContentLibraryOpen(false);setReplaceAttractionId(null);setLibraryMode('manage');setLibraryOpen(true)}} onClassTemplates={()=>{setContentLibraryOpen(false);setClassLibraryOpen(true)}} onChangeClauses={changeClause}/>}
-    {libraryOpen&&<AttractionsLibrary mode={libraryMode} onClose={()=>{setLibraryOpen(false);setReplaceAttractionId(null)}} onAdd={items=>{setAttractions(current=>applyAttractionSelection(current||[],items,replaceAttractionId));setReplaceAttractionId(null)}}/> }
-    {projectListOpen&&<ProjectListDialog projects={projects} activeId={project.id} search={projectSearch} setSearch={setProjectSearch} onOpen={activateProject} onNew={createProject} onRename={renameProject} onCopy={copyProject} onDelete={id=>{void deleteProject(id)}} onClose={()=>setProjectListOpen(false)}/>}
-    {exportOpen&&<ExportDialog errors={checks.errors} warnings={warnings} busy={exportBusy} error={exportError} onClose={()=>setExportOpen(false)} onExport={runExport}/>}
+    <React.Suspense fallback={<div className="dialog-loading" role="status">正在打开…</div>}>
+    {classLibraryOpen&&<LazyClassTemplateLibrary onClose={()=>setClassLibraryOpen(false)} onApply={applyClassTemplate}/>}
+      {saveClassOpen&&<LazySaveClassTemplateDialog data={sampleClass} projectName={project.name} onClose={()=>setSaveClassOpen(false)} onSaved={name=>{setSaveClassOpen(false);setClassMessage(`已保存为课表模板「${name}」。`);}}/>}
+      {contentLibraryOpen&&<LazyContentLibrary project={project} onClose={()=>setContentLibraryOpen(false)} onAttractions={()=>{setContentLibraryOpen(false);setReplaceAttractionId(null);setLibraryMode('manage');setLibraryOpen(true)}} onClassTemplates={()=>{setContentLibraryOpen(false);setClassLibraryOpen(true)}} onChangeClauses={changeClause}/>}
+      {libraryOpen&&<LazyAttractionsLibrary mode={libraryMode} onClose={()=>{setLibraryOpen(false);setReplaceAttractionId(null)}} onAdd={items=>{setAttractions(current=>applyAttractionSelection(current||[],items,replaceAttractionId));setReplaceAttractionId(null)}}/>}
+      {projectListOpen&&<LazyProjectListDialog projects={projects} activeId={project.id} search={projectSearch} setSearch={setProjectSearch} onOpen={activateProject} onNew={createProject} onRename={renameProject} onCopy={copyProject} onDelete={id=>{void deleteProject(id)}} onClose={()=>setProjectListOpen(false)}/>}
+      {exportOpen&&<LazyExportDialog errors={checks.errors} warnings={warnings} busy={exportBusy} error={exportError} onClose={()=>setExportOpen(false)} onExport={runExport}/>}
+    </React.Suspense>
   </div>;
 }
 function PaperFooter({page}:{page:string}) {return <div className="paper-footer"><span>MAPLE LEAF EDU-TRAVEL</span><span>STUDY TOUR PROPOSAL · {page}</span></div>}

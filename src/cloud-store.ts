@@ -4,7 +4,7 @@ import type {Attraction} from './attractions-types.ts';
 
 type CloudRecord={id:string;payload:unknown;updated_at:string};
 type CloudTable='studio_projects'|'studio_attractions'|'studio_class_templates';
-export type ProjectCloudSummary={id:string;updatedAt:string;name:string;title:string;destination:string;createdAt:string;programmeType:string;isDemo:boolean};
+export type ProjectCloudSummary={id:string;updatedAt:string;name:string;title:string;destination:string;createdAt:string;programmeType:string;isDemo:boolean;startDate?:string;nights?:number;audience?:string;groupSize?:string};
 export type AttractionCloudSummary={id:string;updatedAt:string;nameEn:string;nameZh:string;city:string;category:string;tags:string[];aliases:string[]};
 export type CloudTableChange={eventType:'INSERT'|'UPDATE'|'DELETE';new?:CloudRecord;old?:{id?:string}};
 const env=import.meta.env ?? {};
@@ -12,7 +12,7 @@ const url=env.VITE_SUPABASE_URL?.trim()||'';
 const key=env.VITE_SUPABASE_ANON_KEY?.trim()||'';
 export const cloudEnabled=Boolean(url&&key);
 const MIGRATION_KEY='maple-studio-cloud-migration-v1-complete';
-export const cloudMigrationComplete=()=>localStorage.getItem(MIGRATION_KEY)==='yes';
+export const cloudMigrationComplete=()=>{try{return localStorage.getItem(MIGRATION_KEY)==='yes'}catch{return false}};
 export const markCloudMigrationComplete=()=>localStorage.setItem(MIGRATION_KEY,'yes');
 const client=cloudEnabled?createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}}):null;
 
@@ -50,11 +50,11 @@ export async function loadCloudRecords<T>(table:CloudTable):Promise<T[]>{
  }
  return rows.sort((a,b)=>b.updated_at.localeCompare(a.updated_at)).map(row=>row.payload as T);
 }
-const projectSummarySelect='id,updated_at,name:payload->>name,title:payload->>title,destination:payload->>destination,createdAt:payload->>createdAt,programmeType:payload->>programmeType,isDemo:payload->>isDemo';
+const projectSummarySelect='id,updated_at,name:payload->>name,title:payload->>title,destination:payload->>destination,createdAt:payload->>createdAt,programmeType:payload->>programmeType,isDemo:payload->>isDemo,startDate:payload->>startDate,nights:payload->>nights,audience:payload->>audience,groupSize:payload->>groupSize';
 let summaryRequest:Promise<ProjectCloudSummary[]>|undefined;
 export function loadCloudProjectSummaries():Promise<ProjectCloudSummary[]>{
  if(summaryRequest)return summaryRequest;
- summaryRequest=(async()=>{const all:ProjectCloudSummary[]=[];for(let offset=0;;offset+=500){const {data,error}=await requireClient().from('studio_projects').select(projectSummarySelect).order('id').range(offset,offset+499).abortSignal(AbortSignal.timeout(10000));if(error)throw new Error(`读取方案目录失败：${error.message}`);const rows=(data||[]).map((row:any)=>({id:String(row.id),updatedAt:String(row.updated_at||''),name:String(row.name||''),title:String(row.title||''),destination:String(row.destination||''),createdAt:String(row.createdAt||''),programmeType:String(row.programmeType||''),isDemo:row.isDemo==='true'}));all.push(...rows);if(rows.length<500)break}return all})();
+ summaryRequest=(async()=>{const all:ProjectCloudSummary[]=[];for(let offset=0;;offset+=500){const {data,error}=await requireClient().from('studio_projects').select(projectSummarySelect).order('id').range(offset,offset+499).abortSignal(AbortSignal.timeout(10000));if(error)throw new Error(`读取方案目录失败：${error.message}`);const rows=(data||[]).map((row:any)=>({id:String(row.id),updatedAt:String(row.updated_at||''),name:String(row.name||''),title:String(row.title||''),destination:String(row.destination||''),createdAt:String(row.createdAt||''),programmeType:String(row.programmeType||''),isDemo:row.isDemo==='true'||row.isDemo===true,startDate:String(row.startDate||''),nights:Number.isFinite(Number(row.nights))?Number(row.nights):0,audience:String(row.audience||''),groupSize:String(row.groupSize||'')}));all.push(...rows);if(rows.length<500)break}return all})();
  void summaryRequest.finally(()=>{summaryRequest=undefined}).catch(()=>{});return summaryRequest;
 }
 const detailRequests=new Map<string,Promise<ProjectData|undefined>>();
