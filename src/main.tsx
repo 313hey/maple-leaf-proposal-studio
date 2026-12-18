@@ -1,7 +1,7 @@
 import { BrandLogo } from './BrandLogo';
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BookOpen, CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Copy, FileDown, FileText, Globe2, ImagePlus, LayoutTemplate, MapPin, MoreHorizontal, PanelLeftClose, Plus, Search, Settings2, Sparkles, Type, Users, WandSparkles, ZoomIn, ZoomOut } from 'lucide-react';
+import { BookOpen, CalendarDays, Check, ChevronDown, CloudOff, ChevronLeft, ChevronRight, CircleHelp, Copy, FileDown, FileText, Globe2, ImagePlus, LayoutTemplate, MapPin, MoreHorizontal, PanelLeftClose, Plus, Search, Settings2, Sparkles, Type, Users, WandSparkles, ZoomIn, ZoomOut } from 'lucide-react';
 import './style.css';
 import './program.css';
 import './responsive.css';
@@ -15,6 +15,7 @@ import { ClauseEditor, StructuredPricingPage, type ClauseKind, type ClauseLangua
 import { DateField } from './DateField';
 import { SampleClassEditor, SampleClassPage } from './sample-class';
 import type { ExportData } from './export';
+import {hasPricingContent,projectLabel,syncErrorSummary} from './ui-text';
 // Export libraries (docx, pdf-lib, html-to-image) load only when a file is exported.
 const loadExport=()=>import('./export');
 import { ExportDialog } from './ExportDialog';
@@ -241,10 +242,10 @@ function App() {
     } catch {setSaveStatus('error');window.alert('删除失败，请重试。');}
   };
   const upload = (file: File | undefined, setter: (url: string) => void) => { if (!file) return; void readImage(file).then(image=>change(()=>setter(image))).catch(error=>window.alert(error instanceof Error?error.message:'图片读取失败')); };
-  const resizeDays = (count:number)=>{if(!Number.isInteger(count)||count<1||count>90||count===days.length)return;const archive=[...days,...dayArchive.current.slice(days.length)];dayArchive.current=archive;setProject(current=>({...current,archivedDays:archive,days:Array.from({length:count},(_,i)=>current.days[i]??archive[i]??{title:'',morning:'',afternoon:'',evening:''}),nights:current.nights===current.days.length-1?count-1:Math.min(current.nights,count),updatedAt:new Date().toISOString()}));setSelectedDay(i=>Math.min(i,count-1));setDurationNotice('项目天数已变化；报价及条款均已保留，请重新核对价格、住宿和餐食。');};
-  const importDays=(input:ItineraryImport,mode:ImportMode)=>{const updated=applyItineraryImport(project,input,mode);dayArchive.current=updated.archivedDays;setProject(updated);setSelectedDay(0);setItineraryMode('table');if(updated.days.length!==days.length)setDurationNotice('行程天数已变化；报价及全部费用条款均已保留，请重新核对。');};
+  const resizeDays = (count:number)=>{if(!Number.isInteger(count)||count<1||count>90||count===days.length)return;const archive=[...days,...dayArchive.current.slice(days.length)];dayArchive.current=archive;setProject(current=>({...current,archivedDays:archive,days:Array.from({length:count},(_,i)=>current.days[i]??archive[i]??{title:'',morning:'',afternoon:'',evening:''}),nights:current.nights===current.days.length-1?count-1:Math.min(current.nights,count),updatedAt:new Date().toISOString()}));setSelectedDay(i=>Math.min(i,count-1));if(hasPricingContent(fee,clauses))setDurationNotice('项目天数已变化；报价及条款均已保留，请重新核对价格、住宿和餐食。');};
+  const importDays=(input:ItineraryImport,mode:ImportMode)=>{const updated=applyItineraryImport(project,input,mode);dayArchive.current=updated.archivedDays;setProject(updated);setSelectedDay(0);setItineraryMode('table');if(updated.days.length!==days.length&&hasPricingContent(fee,clauses))setDurationNotice('行程天数已变化；报价及全部费用条款均已保留，请重新核对。');};
   const restoreProjects=async(items:ProjectData[])=>{await saveProjects(items);const stored=await loadProjects();setProjects(stored);const updated=items.find(p=>p.id===project.id);if(updated)activateProject(updated);};
-  const changeNights=(value:number)=>{const next=Math.min(days.length,Math.max(0,value));if(next!==nights){setNights(next);setDurationNotice('晚数已变化；费用条款已保留，请核对住宿和餐食。');}};
+  const changeNights=(value:number)=>{const next=Math.min(days.length,Math.max(0,value));if(next!==nights){setNights(next);if(hasPricingContent(fee,clauses))setDurationNotice('晚数已变化；费用条款已保留，请核对住宿和餐食。');}};
   const applyClassTemplate=(data:SampleClassData,name:string)=>{
     if(hasClassContent(sampleClass)&&!window.confirm('当前项目已有课程表。确认替换标题、星期列、时间段、课程和备注？其他项目内容及模板库不变。'))return false;
     const snapshot=structuredClone(data);
@@ -300,9 +301,9 @@ function App() {
     </aside>
     <main className="main-area">
       <header className="topbar">
-        <details className="project-switcher" ref={projectMenu}><summary aria-label="切换项目"><strong>{project.name||'未命名项目'}</strong><ChevronDown size={14}/></summary><div><span>最近方案</span>{projects.slice(0,5).map(item=><button key={item.id} className={item.id===project.id?'current':''} onClick={()=>activateProject(item)}>{item.name||'未命名项目'}</button>)}<button onClick={createProject} disabled={!hydrated}><Plus size={14}/> 新建方案</button><button onClick={()=>{if(projectMenu.current)projectMenu.current.open=false;setProjectListOpen(true)}}>管理所有方案</button></div></details>
+        <details className="project-switcher" ref={projectMenu}><summary aria-label="切换项目"><strong>{projectLabel(project)}</strong><ChevronDown size={14}/></summary><div><span>最近方案</span>{projects.slice(0,5).map(item=><button key={item.id} className={item.id===project.id?'current':''} onClick={()=>activateProject(item)}>{projectLabel(item)}</button>)}<button onClick={createProject} disabled={!hydrated}><Plus size={14}/> 新建方案</button><button onClick={()=>{if(projectMenu.current)projectMenu.current.open=false;setProjectListOpen(true)}}>管理所有方案</button></div></details>
         <div className="workspace-modes" role="group" aria-label="工作空间模式">{([['edit','专注编辑',<PanelLeftClose size={14}/>],['split','分栏预览',<LayoutTemplate size={14}/>],['preview','全屏预览',<FileText size={14}/>]] as const).map(([id,label,icon])=><button key={id} aria-pressed={workspaceMode===id} disabled={id==='split'&&compactWorkspace} title={id==='split'&&compactWorkspace?'窄屏请使用专注编辑或全屏预览':label} onClick={()=>setWorkspaceMode(id)}>{icon}<span>{label}</span></button>)}</div>
-        <div className="top-actions"><span className="save-state" role="status" title={saveStatus==='error'?saveError:undefined}><Check size={14}/>{saveStatus==='saved'?'已自动保存':saveStatus==='saving'?'正在保存…':saveStatus==='local'?'仅本机保存，等待云端同步':saveStatus==='loading'?'正在读取项目…':saveError||'保存或同步失败，请查看详情'}</span><details className="mobile-main-menu"><summary aria-label="主导航"><MoreHorizontal size={18}/></summary><div><button onClick={()=>setProjectListOpen(true)}>我的方案</button><button onClick={()=>setContentLibraryOpen(true)}>资源库</button><button onClick={()=>setSettingsOpen(true)}>设置</button></div></details><button className="export-primary" onClick={()=>{setExportError('');setExportOpen(true)}}><FileDown size={16}/> 导出方案</button></div>
+        <div className="top-actions"><span className={`save-state${saveStatus==='error'?' is-error':''}`} role="status" title={saveStatus==='error'?saveError:undefined}>{saveStatus==='error'?<CloudOff size={14}/>:<Check size={14}/>}{saveStatus==='saved'?'已自动保存':saveStatus==='saving'?'正在保存…':saveStatus==='local'?'仅本机保存，等待云端同步':saveStatus==='loading'?'正在读取项目…':syncErrorSummary(saveError)}</span><details className="mobile-main-menu"><summary aria-label="主导航"><MoreHorizontal size={18}/></summary><div><button onClick={()=>setProjectListOpen(true)}>我的方案</button><button onClick={()=>setContentLibraryOpen(true)}>资源库</button><button onClick={()=>setSettingsOpen(true)}>设置</button></div></details><button className="export-primary" onClick={()=>{setExportError('');setExportOpen(true)}}><FileDown size={16}/> 导出方案</button></div>
       </header>
       <div className={`workspace mode-${workspaceMode} ${(section==='Daily itinerary'&&itineraryMode==='table')||section==='Sample class'?'wide-editor':''}`}>
         <nav className="chapter-nav" aria-label="方案章节"><span>方案内容</span>{navigationSections.map(id=><button key={id} className={activeNavigation===id?'selected':''} onClick={()=>{setActiveEditKey(null);setSection(chapterFor[id]);setView(id)}}>{id==='program'||id==='itinerary'?'行程管理':id==='overview'?'项目概览':SECTION_DEFS.find(([key])=>key===id)![1]}</button>)}<button className="manage-sections" onClick={()=>setStructureOpen(true)}>＋ 管理内容板块</button></nav>

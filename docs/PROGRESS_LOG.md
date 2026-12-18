@@ -1,5 +1,20 @@
 # Progress Log
 
+## 2026-12-18 (usability pass)
+
+### Product experience
+
+- Walked through the live site with a fictional 3-day Shanghai proposal in an isolated browser (cloud unreachable from that browser, so only local storage was used). Filled the cover, one itinerary cell, the pricing page, and exported one PDF and one Word file; both downloads completed on the deployed build with on-demand export loading.
+- Fixed: the "project days changed, recheck the price" reminder appeared on a blank proposal with no price or fee clause, stayed on every section and repeated in the export dialog. It now appears only when a price or fee clause exists.
+- Fixed: a starter proposal stayed named 「新研学方案」 in the project menu after its title was filled. Projects still carrying a default name are now shown by their proposal title; custom names are unchanged.
+- Fixed: the header showed raw technical errors such as "TypeError: Failed to fetch" with a check mark. Network failures now read 「已存在本机，暂时连不上云端」 or 「暂时连不上云端，请检查网络后刷新」 with a cloud-off icon; the full message stays in the tooltip.
+- Fixed: the itinerary table's cell editor spilled over the next column in split view.
+- Not yet addressed: Tab moves focus to the next cell without opening it for editing; the itinerary table needs horizontal scrolling in split view.
+
+### Technical reliability
+
+- Validation: TypeScript passed; 71/71 automated tests passed (3 new display-helper tests); production build passed. The usability fixes were not checked in a browser before release because no local browser was available.
+
 ## 2026-12-18
 
 ### Product experience
