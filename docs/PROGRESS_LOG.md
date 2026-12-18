@@ -1,5 +1,16 @@
 # Progress Log
 
+## 2026-12-18 (canvas mode)
+
+### Product experience
+
+- Added a Canva-like 「画布编辑」 mode, the default on screens 900px and wider. All pages show in one scrolling canvas with page labels. Clicking a title, subtitle, overview text, day title, morning/afternoon/evening text or attraction name/description opens a text box right on the page; Enter (Ctrl/Cmd+Enter for multi-line text) or clicking away saves, Escape cancels. Clicking anything else slides in the section's form panel, which closes with ×. The earlier edit, split and preview modes stay in the top switcher; narrow screens fall back to edit mode.
+- Not yet addressed: images, highlights, pricing and program pages still edit through the side panel only.
+
+### Technical reliability
+
+- Validation: TypeScript passed; 74/74 automated tests passed (1 new inline-target test); production build passed. Not checked in a browser before release because the branch cannot be previewed here.
+
 ## 2026-12-18 (usability pass)
 
 ### Product experience

@@ -89,3 +89,22 @@
 .editor .click-edit-banner{position:sticky;top:-30px;z-index:8;display:flex;align-items:center;gap:10px;margin:-30px -28px 18px;padding:11px 16px;background:#fbf4f0;border-bottom:1px solid #ead6ce;color:#784236;font-size:11px}
 .click-edit-banner span{flex:1}.click-edit-banner button{border:1px solid #dec4bb;border-radius:5px;background:#fff;color:#8a2018;padding:7px 10px;font-size:10px;white-space:nowrap}.click-edit-banner .click-edit-dismiss{border:0;background:transparent;color:#937f76;font-size:17px;padding:2px 5px}
 @media(max-width:899px){.editor .click-edit-banner{top:-24px;margin:-24px -20px 16px}}
+
+/* Canvas mode (画布编辑): the pages are the workspace, Canva-style. The editor is a
+   panel that slides in only when something is selected. */
+.workspace.mode-canvas>.editor{display:none}
+.workspace.mode-canvas.panel-open>.editor{display:block;flex:none;width:400px;min-width:340px;max-width:45%;resize:none;padding:0 26px 60px;border-right:1px solid #e8e3dc;box-shadow:4px 0 16px #2a1f1a0d}
+.workspace.mode-canvas.panel-open.wide-editor>.editor{width:52%;max-width:none}
+.workspace.mode-canvas>.preview{display:flex;flex:1;width:auto;min-width:0}
+.canvas-panel-head{position:sticky;top:0;z-index:6;display:flex;align-items:center;justify-content:space-between;margin:0 -26px 18px;padding:14px 26px;background:#fff;border-bottom:1px solid #eee9e3}
+.canvas-panel-head strong{font-size:13px;color:#5d4034}
+.canvas-panel-head button{border:0;background:#f4f2ef;border-radius:50%;width:28px;height:28px;font-size:17px;line-height:1;color:#78716b}
+.canvas-panel-head button:hover{background:#ebe6e0;color:#8a2018}
+.mode-canvas .canvas-scroll{position:relative}
+.mode-canvas .all-document-pages{gap:44px;padding-top:22px}
+.mode-canvas .paper-wrap{position:relative;cursor:pointer}
+.mode-canvas .paper-wrap::before{content:attr(data-label);position:absolute;left:0;top:-22px;font-size:11px;color:#969089;letter-spacing:.02em;white-space:nowrap}
+.mode-canvas .paper-wrap:hover{outline:1px solid #8a201833}
+.mode-canvas .paper-wrap.is-current{outline:2px solid #8a2018aa;outline-offset:3px}
+.mode-canvas [data-edit-target]{cursor:text}
+.inline-text-editor{z-index:20;box-sizing:border-box;margin:0;padding:3px;border:0;border-radius:3px;outline:2px solid #8a2018;background:#fff;color:#252a29;box-shadow:0 6px 24px #0003;resize:none;overflow:hidden}

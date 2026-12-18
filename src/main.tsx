@@ -1,7 +1,7 @@
 import { BrandLogo } from './BrandLogo';
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BookOpen, CalendarDays, Check, ChevronDown, CloudOff, ChevronLeft, ChevronRight, CircleHelp, Copy, FileDown, FileText, Globe2, ImagePlus, LayoutTemplate, MapPin, MoreHorizontal, PanelLeftClose, Plus, Search, Settings2, Sparkles, Type, Users, WandSparkles, ZoomIn, ZoomOut } from 'lucide-react';
+import { BookOpen, CalendarDays, Check, ChevronDown, CloudOff, ChevronLeft, ChevronRight, CircleHelp, Copy, FileDown, FileText, Globe2, ImagePlus, LayoutTemplate, MapPin, MousePointerClick, MoreHorizontal, PanelLeftClose, Plus, Search, Settings2, Sparkles, Type, Users, WandSparkles, ZoomIn, ZoomOut } from 'lucide-react';
 import './style.css';
 import './program.css';
 import './responsive.css';
@@ -51,13 +51,15 @@ import './class-library.css';
 import './asset-library.css';
 import './attraction-pages.css';
 import './cloud-sync.css';
-import {resolvePreviewEditLocation} from './preview-edit';
+import {inlineTextTarget,resolvePreviewEditLocation} from './preview-edit';
+import {InlineTextEditor} from './InlineTextEditor';
 const NO_ATTRACTIONS:AttractionSnapshot[]=[];
 
 type Section = 'Overview' | 'Highlights' | 'Attractions' | 'Learning objectives' | 'Daily itinerary' | 'Sample class' | 'Pricing & details';
 type Day = DayData;
 const starterProject=():ProjectData=>({...blankProject(),name:'新研学方案'});
 const hasProjectContent=(item:ProjectData)=>Boolean(item.title.trim()||item.subtitle.trim()||item.summary.trim()||item.destination.trim()||item.audience.trim()||item.coverImage||item.overviewImage||item.highlights.some(h=>h.title.trim()||h.text.trim()||h.image)||item.days.some(d=>d.title.trim()||d.morning.trim()||d.afternoon.trim()||d.evening.trim()||d.date||d.image)||item.sampleClass.rows.some(r=>r.cells.some(Boolean))||item.fee.trim()||item.groupSize.trim()||item.groupSizeZh.trim()||item.attractions?.length||Object.values(item.clauses).some(list=>list.some(c=>c.en.trim()||c.zh.trim())));
+const WORKSPACE_MODE_KEY='maple-studio-workspace-mode-v2';
 const chapterFor:Record<DocumentSection,Section>={cover:'Overview',overview:'Overview',highlights:'Highlights',attractions:'Attractions',program:'Daily itinerary',itinerary:'Daily itinerary',sample:'Sample class',pricing:'Pricing & details'};
 function App() {
   const [createOpen,setCreateOpen]=useState(false);
@@ -65,13 +67,15 @@ function App() {
   const [durationNotice,setDurationNotice]=useState('');
   const [itineraryMode,setItineraryMode]=useState<'table'|'detail'>('table');
   const [compactWorkspace,setCompactWorkspace]=useState(()=>window.innerWidth<900);
-  const [workspaceMode,setWorkspaceMode]=useState<'edit'|'split'|'preview'>(()=>{const saved=localStorage.getItem('maple-studio-workspace-mode');return saved==='edit'||saved==='preview'?saved:window.innerWidth<900?'edit':'split'});
+  const [workspaceMode,setWorkspaceMode]=useState<'canvas'|'edit'|'split'|'preview'>(()=>{const saved=localStorage.getItem(WORKSPACE_MODE_KEY);if(window.innerWidth<900)return saved==='preview'?saved:'edit';return saved==='edit'||saved==='preview'||saved==='split'?saved:'canvas'});
+  const [panelOpen,setPanelOpen]=useState(false);
+  const [inlineEdit,setInlineEdit]=useState<{key:string;target:HTMLElement;multiline:boolean}|null>(null);
   const [contentLibraryOpen,setContentLibraryOpen]=useState(false);
   const [classLibraryOpen,setClassLibraryOpen]=useState(false),[saveClassOpen,setSaveClassOpen]=useState(false),[classMessage,setClassMessage]=useState('');
   const projectMenu=useRef<HTMLDetailsElement>(null);
   useEffect(()=>{const close=(event:PointerEvent)=>{if(projectMenu.current&&!projectMenu.current.contains(event.target as Node))projectMenu.current.open=false};const escape=(event:KeyboardEvent)=>{if(event.key==='Escape'&&projectMenu.current)projectMenu.current.open=false};document.addEventListener('pointerdown',close);document.addEventListener('keydown',escape);return ()=>{document.removeEventListener('pointerdown',close);document.removeEventListener('keydown',escape)}},[]);
-  useEffect(()=>{localStorage.setItem('maple-studio-workspace-mode',workspaceMode)},[workspaceMode]);
-  useEffect(()=>{const media=window.matchMedia('(max-width:899px)');const update=()=>{setCompactWorkspace(media.matches);if(media.matches)setWorkspaceMode(mode=>mode==='split'?'edit':mode)};media.addEventListener('change',update);return ()=>media.removeEventListener('change',update)},[]);
+  useEffect(()=>{localStorage.setItem(WORKSPACE_MODE_KEY,workspaceMode)},[workspaceMode]);
+  useEffect(()=>{const media=window.matchMedia('(max-width:899px)');const update=()=>{setCompactWorkspace(media.matches);if(media.matches)setWorkspaceMode(mode=>mode==='split'||mode==='canvas'?'edit':mode)};media.addEventListener('change',update);return ()=>media.removeEventListener('change',update)},[]);
   const [settingsOpen,setSettingsOpen]=useState(false);
   const [section, setSection] = useState<Section>('Overview');
   const [view, setView] = useState<'cover' | 'overview' | 'highlights' | 'attractions' | 'itinerary' | 'program' | 'sample' | 'pricing' | 'all'>('cover');
@@ -133,7 +137,7 @@ function App() {
     setActiveEditKey(key);setSection(location.section);setView(location.view);
     if(location.dayIndex!==undefined){setItineraryMode('detail');setSelectedDay(Math.min(location.dayIndex,Math.max(0,days.length-1)));}
     if(location.attractionId)setFocusedAttractionId(location.attractionId);
-    setWorkspaceMode(compactWorkspace?'edit':'split');
+    if(workspaceMode==='canvas')setPanelOpen(true);else setWorkspaceMode(compactWorkspace?'edit':'split');
   };
   const [focusedAttractionId,setFocusedAttractionId]=useState<string|null>(null);
   useEffect(()=>{
@@ -279,7 +283,7 @@ function App() {
     pricing:[{content:<StructuredPricingPage fee={fee} currency={currency} groupSize={pricingLanguage==='zh'?groupSizeZh:groupSize} clauses={clauses} language={pricingLanguage}/>}]
   };
   const orderedPages=documentSections.flatMap(id=>sectionPages[id].map((page,i)=>({...page,key:`${id}-${i}`,section:id}))).map((page,i)=>({...page,content:React.isValidElement<{documentPage?:number}>(page.content)?React.cloneElement(page.content,{documentPage:i+1}):page.content}));
-  const previewPages=workspaceMode==='preview'||view==='all'?orderedPages:orderedPages.filter(page=>page.section===view);
+  const previewPages=workspaceMode==='preview'||workspaceMode==='canvas'||view==='all'?orderedPages:orderedPages.filter(page=>page.section===view);
   const fitPreviewWidth=()=>{const canvas=previewCanvas.current;if(!canvas||canvas.clientWidth===0||!previewPages.length)return;const style=getComputedStyle(canvas);const available=canvas.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight)-4;const width=previewPages.some(page=>page.landscape)?750:530;setZoom(Math.max(10,Math.min(100,Math.floor(available/width*72))));};
   useEffect(()=>{const canvas=previewCanvas.current;if(!canvas)return;const observer=new ResizeObserver(()=>{fitPreviewWidth();});observer.observe(canvas);fitPreviewWidth();return ()=>observer.disconnect();},[view,workspaceMode,project.id,previewPages.some(page=>page.landscape),Boolean(previewPages.length)]);
   const exportData=():ExportData=>({title,subtitle,destination,audience,days,nights,summary,overviewHeadline,learningIntent,featureValue,featureLabel,coverImage,overviewImage,highlights,sampleClass,fee,currency,groupSize:pricingLanguage==='zh'?groupSizeZh:groupSize,clauses,language:pricingLanguage,showDates,dateFor,attractions,attractionPlacement,attractionLanguage,attractionLayout:attractionSheets,documentSections});
@@ -294,6 +298,30 @@ function App() {
     } catch(error) {setExportError(error instanceof Error?error.message:String(error));}
     finally {setExportBusy(null);}
   };
+  const sectionName=(id:DocumentSection)=>id==='program'||id==='itinerary'?'行程管理':id==='overview'?'项目概览':SECTION_DEFS.find(([key])=>key===id)![1];
+  const openSection=(id:DocumentSection)=>{setActiveEditKey(null);setSection(chapterFor[id]);setView(id);if(workspaceMode==='canvas'){setPanelOpen(true);window.setTimeout(()=>previewCanvas.current?.querySelector(`.paper-wrap[data-section="${id}"]`)?.scrollIntoView({behavior:'smooth',block:'start'}),30)}};
+  const inlineValue=(key:string):string=>{
+    if(key==='cover-title')return title;if(key==='cover-subtitle')return subtitle;if(key==='overview-headline')return overviewHeadline;if(key==='overview-summary')return summary;
+    const day=/^itinerary:(\d+):(title|morning|afternoon|evening)$/.exec(key);if(day)return days[Number(day[1])]?.[day[2] as 'title']||'';
+    const item=/^attraction:(.+):(name|description)$/.exec(key);if(item){const a=attractions.find(x=>x.id===item[1]);if(!a)return '';const zh=attractionLanguage==='zh';return item[2]==='name'?(zh?a.nameZh||a.nameEn:a.nameEn||a.nameZh):(zh?a.descriptionZh||a.descriptionEn:a.descriptionEn||a.descriptionZh);}
+    return '';
+  };
+  const commitInline=(key:string,value:string)=>{
+    if(key==='cover-title')return setTitle(value);if(key==='cover-subtitle')return setSubtitle(value);if(key==='overview-headline')return setOverviewHeadline(value);if(key==='overview-summary')return setSummary(value);
+    const day=/^itinerary:(\d+):(title|morning|afternoon|evening)$/.exec(key);if(day)return setDays(current=>current.map((d,i)=>i===Number(day[1])?{...d,[day[2]]:value}:d));
+    const item=/^attraction:(.+):(name|description)$/.exec(key);if(item){const field=item[2]==='name'?(attractionLanguage==='zh'?'nameZh':'nameEn'):(attractionLanguage==='zh'?'descriptionZh':'descriptionEn');setAttractions(current=>(current||[]).map(a=>a.id===item[1]?{...a,[field]:value,updatedAt:new Date().toISOString()}:a));}
+  };
+  const canvasClick=(event:React.MouseEvent<HTMLElement>|React.KeyboardEvent<HTMLElement>)=>{
+    const element=event.target as HTMLElement;const target=element.closest<HTMLElement>('[data-edit-target]');const key=target?.dataset.editTarget||'';
+    if(workspaceMode==='canvas'){
+      const inline=target&&inlineTextTarget(key);
+      if(target&&inline){event.preventDefault();setInlineEdit({key,target,multiline:inline.multiline});const location=resolvePreviewEditLocation(key);if(location){setSection(location.section);setView(location.view)}return;}
+      if(target){event.preventDefault();activatePreviewEdit(key);return;}
+      const page=element.closest<HTMLElement>('.paper-wrap')?.dataset.section as DocumentSection|undefined;if(page)openSection(page);
+      return;
+    }
+    if(target){event.preventDefault();activatePreviewEdit(key)}
+  };
   return <div className={`app-shell studio-shell mode-${workspaceMode}`}>
     <aside className="sidebar studio-rail">
       <div className="brand"><BrandLogo variant="sidebar"/></div>
@@ -302,13 +330,14 @@ function App() {
     <main className="main-area">
       <header className="topbar">
         <details className="project-switcher" ref={projectMenu}><summary aria-label="切换项目"><strong>{projectLabel(project)}</strong><ChevronDown size={14}/></summary><div><span>最近方案</span>{projects.slice(0,5).map(item=><button key={item.id} className={item.id===project.id?'current':''} onClick={()=>activateProject(item)}>{projectLabel(item)}</button>)}<button onClick={createProject} disabled={!hydrated}><Plus size={14}/> 新建方案</button><button onClick={()=>{if(projectMenu.current)projectMenu.current.open=false;setProjectListOpen(true)}}>管理所有方案</button></div></details>
-        <div className="workspace-modes" role="group" aria-label="工作空间模式">{([['edit','专注编辑',<PanelLeftClose size={14}/>],['split','分栏预览',<LayoutTemplate size={14}/>],['preview','全屏预览',<FileText size={14}/>]] as const).map(([id,label,icon])=><button key={id} aria-pressed={workspaceMode===id} disabled={id==='split'&&compactWorkspace} title={id==='split'&&compactWorkspace?'窄屏请使用专注编辑或全屏预览':label} onClick={()=>setWorkspaceMode(id)}>{icon}<span>{label}</span></button>)}</div>
+        <div className="workspace-modes" role="group" aria-label="工作空间模式">{([['canvas','画布编辑',<MousePointerClick size={14}/>],['edit','专注编辑',<PanelLeftClose size={14}/>],['split','分栏预览',<LayoutTemplate size={14}/>],['preview','全屏预览',<FileText size={14}/>]] as const).map(([id,label,icon])=><button key={id} aria-pressed={workspaceMode===id} disabled={(id==='split'||id==='canvas')&&compactWorkspace} title={(id==='split'||id==='canvas')&&compactWorkspace?'窄屏请使用专注编辑或全屏预览':label} onClick={()=>{setInlineEdit(null);setWorkspaceMode(id)}}>{icon}<span>{label}</span></button>)}</div>
         <div className="top-actions"><span className={`save-state${saveStatus==='error'?' is-error':''}`} role="status" title={saveStatus==='error'?saveError:undefined}>{saveStatus==='error'?<CloudOff size={14}/>:<Check size={14}/>}{saveStatus==='saved'?'已自动保存':saveStatus==='saving'?'正在保存…':saveStatus==='local'?'仅本机保存，等待云端同步':saveStatus==='loading'?'正在读取项目…':syncErrorSummary(saveError)}</span><details className="mobile-main-menu"><summary aria-label="主导航"><MoreHorizontal size={18}/></summary><div><button onClick={()=>setProjectListOpen(true)}>我的方案</button><button onClick={()=>setContentLibraryOpen(true)}>资源库</button><button onClick={()=>setSettingsOpen(true)}>设置</button></div></details><button className="export-primary" onClick={()=>{setExportError('');setExportOpen(true)}}><FileDown size={16}/> 导出方案</button></div>
       </header>
-      <div className={`workspace mode-${workspaceMode} ${(section==='Daily itinerary'&&itineraryMode==='table')||section==='Sample class'?'wide-editor':''}`}>
-        <nav className="chapter-nav" aria-label="方案章节"><span>方案内容</span>{navigationSections.map(id=><button key={id} className={activeNavigation===id?'selected':''} onClick={()=>{setActiveEditKey(null);setSection(chapterFor[id]);setView(id)}}>{id==='program'||id==='itinerary'?'行程管理':id==='overview'?'项目概览':SECTION_DEFS.find(([key])=>key===id)![1]}</button>)}<button className="manage-sections" onClick={()=>setStructureOpen(true)}>＋ 管理内容板块</button></nav>
+      <div className={`workspace mode-${workspaceMode} ${panelOpen?'panel-open':''} ${(section==='Daily itinerary'&&itineraryMode==='table')||section==='Sample class'?'wide-editor':''}`}>
+        <nav className="chapter-nav" aria-label="方案章节"><span>方案内容</span>{navigationSections.map(id=><button key={id} className={activeNavigation===id?'selected':''} onClick={()=>openSection(id)}>{sectionName(id)}</button>)}<button className="manage-sections" onClick={()=>setStructureOpen(true)}>＋ 管理内容板块</button></nav>
         <section className="editor">
-          {activeEditKey&&<div className="click-edit-banner" role="status"><span>已定位到对应编辑项，右侧内容可直接修改。</span><button onClick={()=>{setView('all');setWorkspaceMode('preview')}}>返回全案预览</button><button className="click-edit-dismiss" aria-label="清除编辑定位" onClick={()=>setActiveEditKey(null)}>×</button></div>}
+          {workspaceMode==='canvas'&&<div className="canvas-panel-head"><strong>{activeNavigation?sectionName(activeNavigation):'编辑'}</strong><button aria-label="收起编辑面板" title="收起编辑面板" onClick={()=>{setPanelOpen(false);setActiveEditKey(null)}}>×</button></div>}
+          {activeEditKey&&workspaceMode!=='canvas'&&<div className="click-edit-banner" role="status"><span>已定位到对应编辑项，右侧内容可直接修改。</span><button onClick={()=>{setView('all');setWorkspaceMode('preview')}}>返回全案预览</button><button className="click-edit-dismiss" aria-label="清除编辑定位" onClick={()=>setActiveEditKey(null)}>×</button></div>}
           {project.isDemo&&<div className="sample-note"><Sparkles size={16}/><span>演示内容 · 发送前请核实活动、图片与费用。</span></div>}
           {durationNotice&&<div className="duration-notice" role="status">{durationNotice}<button aria-label="关闭时长提醒" onClick={()=>setDurationNotice('')}>×</button></div>}{selectedSections.length===0?<div className="empty-detail">所有板块均已隐藏。<button onClick={()=>setStructureOpen(true)}>恢复内容板块</button></div>:<div className="editor-card">
             {section === 'Overview' && <><div className="card-top"><div><div className="eyebrow">方案的第一印象</div><h2>项目基本信息与概览</h2></div><span className="step">01 / 06</span></div>
@@ -331,8 +360,8 @@ function App() {
           </div>}
         </section>
         <section className="preview">
-          <div className="preview-toolbar"><div><span className="eyebrow">实时文档</span><h2>{workspaceMode==='preview'?'全案预览':'客户方案预览'}</h2><small className="click-edit-help">点击标题、行程或景点内容可直接编辑</small></div><div className="preview-controls"><select aria-label="预览板块" hidden={workspaceMode==='preview'} value={view} onChange={e=>{const next=e.target.value as typeof view;setView(next);if(next!=='all')setSection(chapterFor[next])}}><option value="all">全案预览</option>{selectedSections.map(id=><option key={id} value={id}>{SECTION_DEFS.find(([key])=>key===id)![1]}</option>)}</select><button className="icon-button" aria-label="缩小" onClick={()=>setZoom(Math.max(10,zoom-10))}><ZoomOut size={17}/></button><button className="zoom-label fit-preview" aria-label="适应页面宽度" title="点击适应页面宽度" onClick={fitPreviewWidth}>{zoom}%</button><button className="icon-button" aria-label="放大" onClick={()=>setZoom(Math.min(100,zoom+10))}><ZoomIn size={17}/></button></div></div>
-          <div className="canvas-scroll" ref={previewCanvas} onClick={event=>{const target=(event.target as HTMLElement).closest<HTMLElement>('[data-edit-target]');if(target)activatePreviewEdit(target.dataset.editTarget||'')}} onKeyDown={event=>{if(event.key!=='Enter'&&event.key!==' ')return;const target=(event.target as HTMLElement).closest<HTMLElement>('[data-edit-target]');if(target){event.preventDefault();activatePreviewEdit(target.dataset.editTarget||'')}}}>{previewPages.length===0?<div className="empty-detail">尚无可预览内容，空白或隐藏板块不会导出。</div>:<div className="all-document-pages">{previewPages.map(page=><div className="paper-wrap" data-section={page.section} key={page.key} style={{width:`${zoom/72*(page.landscape?750:530)}px`,height:`${zoom/72*(page.landscape?530:750)}px`}}><div className={`paper ${page.landscape?'landscape':''}`} style={{transform:`scale(${zoom/72})`}}>{page.content}</div></div>)}</div>}<span className="page-caption">{workspaceMode==='preview'?'全案预览':view==='program'?`${fullProgramPages.length} 页 · A4 横向`:view==='itinerary'?`${itineraryPages.length} 页 · A4 纵向`:view==='attractions'?`${attractionSheets.length} 页 · A4 纵向`:view==='sample'?'A4 横向':'A4 纵向'} · 全案 {orderedPages.length} 页</span></div>
+          <div className="preview-toolbar"><div><span className="eyebrow">实时文档</span><h2>{workspaceMode==='preview'?'全案预览':workspaceMode==='canvas'?'方案画布':'客户方案预览'}</h2><small className="click-edit-help">{workspaceMode==='canvas'?'点页面上的文字直接修改，点页面其他地方打开对应的编辑面板':'点击标题、行程或景点内容可直接编辑'}</small></div><div className="preview-controls"><select aria-label="预览板块" hidden={workspaceMode==='preview'||workspaceMode==='canvas'} value={view} onChange={e=>{const next=e.target.value as typeof view;setView(next);if(next!=='all')setSection(chapterFor[next])}}><option value="all">全案预览</option>{selectedSections.map(id=><option key={id} value={id}>{SECTION_DEFS.find(([key])=>key===id)![1]}</option>)}</select><button className="icon-button" aria-label="缩小" onClick={()=>setZoom(Math.max(10,zoom-10))}><ZoomOut size={17}/></button><button className="zoom-label fit-preview" aria-label="适应页面宽度" title="点击适应页面宽度" onClick={fitPreviewWidth}>{zoom}%</button><button className="icon-button" aria-label="放大" onClick={()=>setZoom(Math.min(100,zoom+10))}><ZoomIn size={17}/></button></div></div>
+          <div className="canvas-scroll" ref={previewCanvas} onClick={canvasClick} onKeyDown={event=>{if(event.key!=='Enter'&&event.key!==' ')return;if((event.target as HTMLElement).closest('[data-edit-target]'))canvasClick(event)}}>{previewPages.length===0?<div className="empty-detail">尚无可预览内容，空白或隐藏板块不会导出。</div>:<div className="all-document-pages">{previewPages.map((page,pageIndex)=><div className={`paper-wrap${workspaceMode==='canvas'&&panelOpen&&page.section===activeNavigation?' is-current':''}`} data-section={page.section} data-label={`${pageIndex+1} · ${SECTION_DEFS.find(([key])=>key===page.section)?.[1]||''}`} key={page.key} style={{width:`${zoom/72*(page.landscape?750:530)}px`,height:`${zoom/72*(page.landscape?530:750)}px`}}><div className={`paper ${page.landscape?'landscape':''}`} style={{transform:`scale(${zoom/72})`}}>{page.content}</div></div>)}</div>}<span className="page-caption">{workspaceMode==='preview'?'全案预览':view==='program'?`${fullProgramPages.length} 页 · A4 横向`:view==='itinerary'?`${itineraryPages.length} 页 · A4 纵向`:view==='attractions'?`${attractionSheets.length} 页 · A4 纵向`:view==='sample'?'A4 横向':'A4 纵向'} · 全案 {orderedPages.length} 页</span>{inlineEdit&&previewCanvas.current&&<InlineTextEditor key={inlineEdit.key} target={inlineEdit.target} container={previewCanvas.current} value={inlineValue(inlineEdit.key)} multiline={inlineEdit.multiline} label="在页面上直接修改文字" onCommit={value=>commitInline(inlineEdit.key,value)} onClose={()=>setInlineEdit(null)}/>}</div>
           <div className="preview-footer"><span><span className="green-dot"/> 实时预览</span>{(view==='attractions'||workspaceMode==='preview')&&selectedSections.includes('attractions')&&<button className="attraction-lang-button" onClick={()=>setAttractionLanguage(attractionLanguage==='en'?'zh':'en')}>{attractionLanguage==='en'?'English · 切换中文':'中文 · Switch English'}</button>}</div>
         </section>
       </div>

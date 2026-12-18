@@ -18,3 +18,14 @@ test('attraction preview targets preserve resource snapshot identity and field',
  assert.equal(resolvePreviewEditLocation('attraction::image'),null);
  assert.equal(resolvePreviewEditLocation('unknown-target'),null);
 });
+
+test('画布模式下哪些文字可以在页面上直接修改',async()=>{
+ const {inlineTextTarget}=await import('../src/preview-edit.ts');
+ assert.deepEqual(inlineTextTarget('cover-title'),{multiline:false});
+ assert.deepEqual(inlineTextTarget('overview-summary'),{multiline:true});
+ assert.deepEqual(inlineTextTarget('itinerary:2:title'),{multiline:false});
+ assert.deepEqual(inlineTextTarget('itinerary:2:morning'),{multiline:true});
+ assert.deepEqual(inlineTextTarget('attraction:abc:description'),{multiline:true});
+ assert.equal(inlineTextTarget('cover-image'),null);
+ assert.equal(inlineTextTarget('itinerary:2:image'),null);
+});

@@ -20,3 +20,14 @@ export function resolvePreviewEditLocation(key: string): PreviewEditLocation | n
   if (attraction) return { section: 'Attractions', view: 'attractions', attractionId: attraction[1], field: attraction[2] };
   return null;
 }
+
+/** Preview targets whose text can be typed straight onto the page in canvas mode. */
+export function inlineTextTarget(key:string):{multiline:boolean}|null{
+  if(key==='cover-title'||key==='cover-subtitle'||key==='overview-headline')return {multiline:false};
+  if(key==='overview-summary')return {multiline:true};
+  const itinerary=/^itinerary:\d+:(title|morning|afternoon|evening)$/.exec(key);
+  if(itinerary)return {multiline:itinerary[1]!=='title'};
+  const attraction=/^attraction:.+:(name|description)$/.exec(key);
+  if(attraction)return {multiline:attraction[1]==='description'};
+  return null;
+}
