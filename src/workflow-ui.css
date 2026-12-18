@@ -4,3 +4,4 @@
 
 /* Split view: a narrower itinerary grid so less sideways scrolling is needed. */
 .mode-split .itinerary-edit-table.compact-grid{min-width:780px}.mode-split .compact-grid th:nth-child(2){width:100px}.mode-split .compact-grid th:nth-child(3){width:90px}
+.compact-grid td .expanded-cell{min-width:0}
