@@ -1,5 +1,18 @@
 # Progress Log
 
+## 2026-12-18 (canvas resource drawer)
+
+### Product experience
+
+- Canvas mode now has a 「资源库」 drawer on the right, open by default and toggled from the canvas toolbar. The 「景点与介绍」 tab searches the attraction library (name, city, tag, alias); a card opens to show its photos and Chinese/English introduction with copy buttons, and 「加入」 adds it to the attraction pages. The 「图片」 tab shows images already used in the proposal, images from opened attractions, and images uploaded from the computer.
+- Drag and drop onto the page: an attraction dropped on a day's title, morning, afternoon or evening text is written into that slot and added to the attraction pages; dropped elsewhere it is added to the attraction pages. An image dropped on the cover, overview, a day or an attraction becomes that image. Image files can also be dragged straight from the computer. Clicking an image instead offers 封面 / 概览页 / 第 N 天 buttons.
+- Empty sections in canvas mode show as blank pages that open their form when clicked (released earlier today).
+- Not yet addressed: free positioning of elements on the page; highlights, pricing and sample class still edit through the side panel.
+
+### Technical reliability
+
+- Validation: TypeScript passed; 77/77 automated tests passed (3 new drop-target tests); production build passed. Drag and drop not checked in a browser before release.
+
 ## 2026-12-18 (canvas mode)
 
 ### Product experience
