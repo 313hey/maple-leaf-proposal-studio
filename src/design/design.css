@@ -59,9 +59,9 @@
 .preset-number{font-family:'Libre Baskerville',Georgia,serif;font-size:28px;color:var(--ds-red)}
 .preset-quote{font-family:'Libre Baskerville',Georgia,serif;font-style:italic;font-size:14px}
 .ds-shape-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:6px}
-.ds-shape{display:flex;flex-direction:column;align-items:center;gap:6px;border:1px solid var(--ds-line);background:#fff;border-radius:8px;padding:12px 4px 8px;cursor:grab;font-size:10px;color:#6d6660}
-.ds-shape:hover{border-color:var(--ds-sand)}
-.ds-shape-swatch{display:block;width:54px;height:40px;position:relative}
+.ds-shape-btn{display:flex;flex-direction:column;align-items:center;gap:6px;border:1px solid var(--ds-line);background:#fff;border-radius:8px;padding:12px 4px 8px;cursor:grab;font-size:10px;color:#6d6660}
+.ds-shape-btn:hover{border-color:var(--ds-sand)}
+.ds-shape-swatch{display:grid;place-items:center;width:54px;height:40px;position:relative;color:#b4a79b}
 
 .ds-search{display:flex;align-items:center;gap:7px;border:1px solid var(--ds-line);border-radius:8px;padding:8px 10px;color:var(--ds-mute);margin-top:4px}
 .ds-search input{border:0;outline:none;flex:1;min-width:0;background:none;color:var(--ds-ink);font-size:12px}

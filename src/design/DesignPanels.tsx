@@ -1,3 +1,4 @@
+import {BRAND_LOGO} from '../brand';
 import React,{useEffect,useMemo,useState} from 'react';
 import {ArrowDown,ArrowUp,Eye,ImagePlus,Lock,LockOpen,Plus,Search,Sparkles,Type} from 'lucide-react';
 import {imageFor,snapshotAttraction,type Attraction,type AttractionSnapshot} from '../attractions-types';
@@ -47,7 +48,7 @@ export function TextPanel({onAdd}:{onAdd:(id:PresetId)=>void}){
 }
 
 export function ElementsPanel({onAdd}:{onAdd:(id:PresetId)=>void}){
- return <div className="ds-panel-body"><div className="ds-shape-grid">{SHAPE_PRESETS.map(p=>{const el=presetElement(p.id,0,0);return <button key={p.id} className="ds-shape" onClick={()=>onAdd(p.id)} draggable onDragStart={event=>dragData(event,PRESET_DRAG_TYPE,p.id)} title={p.label}><span className={`ds-shape-swatch swatch-${p.id}`} style={el.type==='shape'?{background:el.fill,borderRadius:el.shape==='ellipse'?'50%':el.radius}:undefined}>{el.type==='image'&&<ImagePlus size={16}/>}{el.type==='logo'&&<b>LOGO</b>}</span><small>{p.label}</small></button>;})}</div>
+ return <div className="ds-panel-body"><div className="ds-shape-grid">{SHAPE_PRESETS.map(p=>{const el=presetElement(p.id,0,0);return <button key={p.id} className="ds-shape-btn" onClick={()=>onAdd(p.id)} draggable onDragStart={event=>dragData(event,PRESET_DRAG_TYPE,p.id)} title={p.label}><span className={`ds-shape-swatch swatch-${p.id}`} style={el.type==='shape'?{background:el.fill,borderRadius:el.shape==='ellipse'?'50%':Math.min(el.radius,10),height:el.h<6?3:undefined,marginTop:el.h<6?18:undefined,marginBottom:el.h<6?19:undefined,border:el.stroke&&el.strokeWidth?`2px solid ${el.stroke}`:undefined}:el.type==='image'?{background:'#ece7e1',borderRadius:el.radius>=el.w/2?'50%':4,width:el.radius>=el.w/2?40:54}:el.type==='logo'&&el.variant==='white'?{background:'#8a2018',borderRadius:4}:undefined}>{el.type==='image'&&<ImagePlus size={16}/>}{el.type==='logo'&&<img src={BRAND_LOGO} alt="" draggable={false} style={{width:'80%',height:'80%',objectFit:'contain',filter:el.variant==='white'?'brightness(0) invert(1)':undefined}}/>}</span><small>{p.label}</small></button>;})}</div>
   <p className="ds-hint">图片框先占好位置，之后把照片拖进去就会自动裁切填满。</p>
  </div>;
 }

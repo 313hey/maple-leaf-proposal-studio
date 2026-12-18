@@ -117,7 +117,7 @@ export function DesignStudio({project,onChange,onOpenLibrary}:{project:ProjectDa
 
  // Fit the page width to the canvas unless the user picked a zoom.
  const maxPageWidth=pages.some(page=>page.orientation==='landscape')?750:530;
- useEffect(()=>{const canvas=canvasRef.current;if(!canvas||!autoFit)return;const fit=()=>setZoom(Math.max(.35,Math.min(1.5,Math.floor((canvas.clientWidth-110)/maxPageWidth*100)/100)));fit();const ro=new ResizeObserver(fit);ro.observe(canvas);return()=>ro.disconnect();},[autoFit,maxPageWidth,Boolean(doc)]);
+ useEffect(()=>{const canvas=canvasRef.current;if(!canvas||!autoFit)return;const fit=()=>{const byWidth=(canvas.clientWidth-110)/maxPageWidth,byHeight=(canvas.clientHeight-90)/750;setZoom(Math.max(.35,Math.min(1.3,Math.floor(Math.max(Math.min(byWidth,byHeight),Math.min(byWidth,.6))*100)/100)));};fit();const ro=new ResizeObserver(fit);ro.observe(canvas);return()=>ro.disconnect();},[autoFit,maxPageWidth,Boolean(doc)]);
  useEffect(()=>{const id=scrollTo.current;if(!id)return;scrollTo.current=null;window.setTimeout(()=>frames.current.get(id)?.closest('.ds-page-block')?.scrollIntoView({behavior:'smooth',block:'start'}),40);});
 
  const zoomRef=useRef(zoom);zoomRef.current=zoom;
