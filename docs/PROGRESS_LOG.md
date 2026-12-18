@@ -1,5 +1,17 @@
 # Progress Log
 
+## 2026-12-18
+
+### Product experience
+
+- Addressed the 2026-11-25 walkthrough finding that selected attractions followed library order and needed manual reordering. A newly added batch now follows the order in which the itinerary first mentions each attraction (Chinese name, English name or alias). Attractions the itinerary does not mention keep their selection order after the matched ones. Attractions already in the proposal and the replace action are unchanged.
+
+### Technical reliability
+
+- First-load JavaScript reduced from 1,287 KB (433 KB gzip) to 633 KB (188 KB gzip). The PDF/Word export libraries (docx, pdf-lib, html-to-image) now load only when the user exports a file.
+- Validation: TypeScript passed; 68/68 automated tests passed (3 new ordering tests); production build passed and the export chunk is loaded by dynamic import.
+- Limitation: no browser was available in this environment, so no in-browser walkthrough or PDF/Word export was run on this branch. Export code itself is unchanged; please export one PDF and one Word file before approving.
+
 ## 2026-11-25
 
 ### Product experience

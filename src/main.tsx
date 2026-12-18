@@ -14,7 +14,9 @@ import { buildItineraryPages, ItinerarySheet, resolvedLayout, type DayData, type
 import { ClauseEditor, StructuredPricingPage, type ClauseKind, type ClauseLanguage } from './clauses';
 import { DateField } from './DateField';
 import { SampleClassEditor, SampleClassPage } from './sample-class';
-import { createDocx, createPdf, download, fileBase, type ExportData } from './export';
+import type { ExportData } from './export';
+// Export libraries (docx, pdf-lib, html-to-image) load only when a file is exported.
+const loadExport=()=>import('./export');
 import { ExportDialog } from './ExportDialog';
 import { ProjectListDialog } from './ProjectListDialog';
 import { AttractionsLibrary } from './AttractionsLibrary';
@@ -284,6 +286,7 @@ function App() {
     if(checks.errors.length){setExportError('请先修正阻止导出的问题。');return;}
     setExportBusy(format);setExportError('');
     try {
+      const {createDocx,createPdf,download,fileBase}=await loadExport();
       const blob=format==='pdf'?await createPdf(exportStage.current!):await createDocx(exportData());
       download(blob,`${fileBase(title)}.${format==='pdf'?'pdf':'docx'}`);
       setExportOpen(false);
@@ -341,7 +344,7 @@ function App() {
     {classLibraryOpen&&<ClassTemplateLibrary onClose={()=>setClassLibraryOpen(false)} onApply={applyClassTemplate}/>}
     {saveClassOpen&&<SaveClassTemplateDialog data={sampleClass} projectName={project.name} onClose={()=>setSaveClassOpen(false)} onSaved={name=>{setSaveClassOpen(false);setClassMessage(`已保存为课表模板「${name}」。`);}}/>}
     {contentLibraryOpen&&<ContentLibrary project={project} onClose={()=>setContentLibraryOpen(false)} onAttractions={()=>{setContentLibraryOpen(false);setReplaceAttractionId(null);setLibraryMode('manage');setLibraryOpen(true)}} onClassTemplates={()=>{setContentLibraryOpen(false);setClassLibraryOpen(true)}} onChangeClauses={changeClause}/>}
-    {libraryOpen&&<AttractionsLibrary mode={libraryMode} onClose={()=>{setLibraryOpen(false);setReplaceAttractionId(null)}} onAdd={items=>{setAttractions(current=>applyAttractionSelection(current||[],items,replaceAttractionId));setReplaceAttractionId(null)}}/> }
+    {libraryOpen&&<AttractionsLibrary mode={libraryMode} onClose={()=>{setLibraryOpen(false);setReplaceAttractionId(null)}} onAdd={items=>{setAttractions(current=>applyAttractionSelection(current||[],items,replaceAttractionId,days));setReplaceAttractionId(null)}}/> }
     {projectListOpen&&<ProjectListDialog projects={projects} activeId={project.id} search={projectSearch} setSearch={setProjectSearch} onOpen={activateProject} onNew={createProject} onRename={renameProject} onCopy={copyProject} onDelete={id=>{void deleteProject(id)}} onClose={()=>setProjectListOpen(false)}/>}
     {exportOpen&&<ExportDialog errors={checks.errors} warnings={warnings} busy={exportBusy} error={exportError} onClose={()=>setExportOpen(false)} onExport={runExport}/>}
   </div>;
