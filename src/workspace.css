@@ -108,3 +108,8 @@
 .mode-canvas .paper-wrap.is-current{outline:2px solid #8a2018aa;outline-offset:3px}
 .mode-canvas [data-edit-target]{cursor:text}
 .inline-text-editor{z-index:20;box-sizing:border-box;margin:0;padding:3px;border:0;border-radius:3px;outline:2px solid #8a2018;background:#fff;color:#252a29;box-shadow:0 6px 24px #0003;resize:none;overflow:hidden}
+.canvas-empty-page{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#fbfaf7;border:2px dashed #d9d2c6;color:#8a8278;cursor:pointer;font-family:inherit;text-align:center}
+.canvas-empty-page strong{font-size:22px;color:#4a443d}
+.canvas-empty-page span{font-size:14px}
+.canvas-empty-page em{font-style:normal;font-size:14px;color:#8b1e1e;border:1px solid #8b1e1e;border-radius:999px;padding:6px 16px;margin-top:6px}
+.canvas-empty-page:hover{border-color:#8b1e1e;background:#fdf8f5}

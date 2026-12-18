@@ -283,7 +283,9 @@ function App() {
     pricing:[{content:<StructuredPricingPage fee={fee} currency={currency} groupSize={pricingLanguage==='zh'?groupSizeZh:groupSize} clauses={clauses} language={pricingLanguage}/>}]
   };
   const orderedPages=documentSections.flatMap(id=>sectionPages[id].map((page,i)=>({...page,key:`${id}-${i}`,section:id}))).map((page,i)=>({...page,content:React.isValidElement<{documentPage?:number}>(page.content)?React.cloneElement(page.content,{documentPage:i+1}):page.content}));
-  const previewPages=workspaceMode==='preview'||workspaceMode==='canvas'||view==='all'?orderedPages:orderedPages.filter(page=>page.section===view);
+  const sectionName=(id:DocumentSection)=>id==='program'||id==='itinerary'?'行程管理':id==='overview'?'项目概览':SECTION_DEFS.find(([key])=>key===id)![1];
+  const canvasPages=selectedSections.flatMap(id=>documentSections.includes(id)?orderedPages.filter(page=>page.section===id):[{key:`${id}-empty`,section:id,landscape:id==='program'||id==='sample',content:<div className="canvas-empty-page"><strong>{sectionName(id)}</strong><span>这一页还没有内容</span><em>点这里开始填写</em></div>}]);
+  const previewPages=workspaceMode==='canvas'?canvasPages:workspaceMode==='preview'||view==='all'?orderedPages:orderedPages.filter(page=>page.section===view);
   const fitPreviewWidth=()=>{const canvas=previewCanvas.current;if(!canvas||canvas.clientWidth===0||!previewPages.length)return;const style=getComputedStyle(canvas);const available=canvas.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight)-4;const width=previewPages.some(page=>page.landscape)?750:530;setZoom(Math.max(10,Math.min(100,Math.floor(available/width*72))));};
   useEffect(()=>{const canvas=previewCanvas.current;if(!canvas)return;const observer=new ResizeObserver(()=>{fitPreviewWidth();});observer.observe(canvas);fitPreviewWidth();return ()=>observer.disconnect();},[view,workspaceMode,project.id,previewPages.some(page=>page.landscape),Boolean(previewPages.length)]);
   const exportData=():ExportData=>({title,subtitle,destination,audience,days,nights,summary,overviewHeadline,learningIntent,featureValue,featureLabel,coverImage,overviewImage,highlights,sampleClass,fee,currency,groupSize:pricingLanguage==='zh'?groupSizeZh:groupSize,clauses,language:pricingLanguage,showDates,dateFor,attractions,attractionPlacement,attractionLanguage,attractionLayout:attractionSheets,documentSections});
@@ -298,7 +300,6 @@ function App() {
     } catch(error) {setExportError(error instanceof Error?error.message:String(error));}
     finally {setExportBusy(null);}
   };
-  const sectionName=(id:DocumentSection)=>id==='program'||id==='itinerary'?'行程管理':id==='overview'?'项目概览':SECTION_DEFS.find(([key])=>key===id)![1];
   const openSection=(id:DocumentSection)=>{setActiveEditKey(null);setSection(chapterFor[id]);setView(id);if(workspaceMode==='canvas'){setPanelOpen(true);window.setTimeout(()=>previewCanvas.current?.querySelector(`.paper-wrap[data-section="${id}"]`)?.scrollIntoView({behavior:'smooth',block:'start'}),30)}};
   const inlineValue=(key:string):string=>{
     if(key==='cover-title')return title;if(key==='cover-subtitle')return subtitle;if(key==='overview-headline')return overviewHeadline;if(key==='overview-summary')return summary;
