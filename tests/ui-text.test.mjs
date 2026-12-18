@@ -21,3 +21,18 @@ test('只有填了报价或费用条款时才提醒重新核对',()=>{
  assert.equal(hasPricingContent('2500',{notes:[],included:[],excluded:[]}),true);
  assert.equal(hasPricingContent(' ',{notes:[],included:[{}],excluded:[]}),true);
 });
+
+test('Tab 跳到右边的格子，行末跳到下一行，Shift+Tab 反向',async()=>{
+ const {nextGridCell}=await import('../src/ui-text.ts');
+ assert.deepEqual(nextGridCell(0,0,3,4),{row:0,column:1});
+ assert.deepEqual(nextGridCell(0,3,3,4),{row:1,column:0});
+ assert.deepEqual(nextGridCell(1,0,3,4,true),{row:0,column:3});
+ assert.equal(nextGridCell(2,3,3,4),null);
+ assert.equal(nextGridCell(0,0,3,4,true),null);
+});
+
+test('删除失败时说清方案没有被删除',async()=>{
+ const {deleteErrorMessage}=await import('../src/ui-text.ts');
+ assert.equal(deleteErrorMessage('删除云端记录失败：TypeError: Failed to fetch'),'暂时连不上云端，方案没有被删除。请联网后再试。');
+ assert.equal(deleteErrorMessage('其他错误'),'删除失败，方案没有被删除，请稍后再试。');
+});

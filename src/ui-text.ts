@@ -25,3 +25,18 @@ export function syncErrorSummary(message:string):string{
 export function hasPricingContent(fee:string,clauses:Record<string,unknown[]>):boolean{
  return Boolean(fee.trim())||Object.values(clauses).some(list=>Array.isArray(list)&&list.length>0);
 }
+
+// Message shown when deleting a project fails. A network failure means the
+// project was not deleted anywhere, so say that plainly.
+export function deleteErrorMessage(message:string):string{
+ return NETWORK_ERROR.test(message)?'暂时连不上云端，方案没有被删除。请联网后再试。':'删除失败，方案没有被删除，请稍后再试。';
+}
+
+// Tab / Shift+Tab in the itinerary grid: the next cell to edit, moving across a
+// row and then on to the next row. Returns null past the first or last cell.
+export function nextGridCell(row:number,column:number,rows:number,columns:number,backwards=false):{row:number;column:number}|null{
+ if(rows<1||columns<1)return null;
+ const index=row*columns+column+(backwards?-1:1);
+ if(index<0||index>=rows*columns)return null;
+ return {row:Math.floor(index/columns),column:index%columns};
+}

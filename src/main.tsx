@@ -15,7 +15,7 @@ import { ClauseEditor, StructuredPricingPage, type ClauseKind, type ClauseLangua
 import { DateField } from './DateField';
 import { SampleClassEditor, SampleClassPage } from './sample-class';
 import type { ExportData } from './export';
-import {hasPricingContent,projectLabel,syncErrorSummary} from './ui-text';
+import {deleteErrorMessage,hasPricingContent,projectLabel,syncErrorSummary} from './ui-text';
 // Export libraries (docx, pdf-lib, html-to-image) load only when a file is exported.
 const loadExport=()=>import('./export');
 import { ExportDialog } from './ExportDialog';
@@ -239,7 +239,7 @@ function App() {
       const remaining=projects.filter(item=>item.id!==id);
       setProjects(remaining);
       if(id===project.id){const next=remaining[0]||blankProject();if(!remaining.length)setProjects([next]);activateProject(next);}
-    } catch {setSaveStatus('error');window.alert('删除失败，请重试。');}
+    } catch(error) {window.alert(deleteErrorMessage(error instanceof Error?error.message:String(error)));}
   };
   const upload = (file: File | undefined, setter: (url: string) => void) => { if (!file) return; void readImage(file).then(image=>change(()=>setter(image))).catch(error=>window.alert(error instanceof Error?error.message:'图片读取失败')); };
   const resizeDays = (count:number)=>{if(!Number.isInteger(count)||count<1||count>90||count===days.length)return;const archive=[...days,...dayArchive.current.slice(days.length)];dayArchive.current=archive;setProject(current=>({...current,archivedDays:archive,days:Array.from({length:count},(_,i)=>current.days[i]??archive[i]??{title:'',morning:'',afternoon:'',evening:''}),nights:current.nights===current.days.length-1?count-1:Math.min(current.nights,count),updatedAt:new Date().toISOString()}));setSelectedDay(i=>Math.min(i,count-1));if(hasPricingContent(fee,clauses))setDurationNotice('项目天数已变化；报价及条款均已保留，请重新核对价格、住宿和餐食。');};
@@ -280,7 +280,7 @@ function App() {
   };
   const orderedPages=documentSections.flatMap(id=>sectionPages[id].map((page,i)=>({...page,key:`${id}-${i}`,section:id}))).map((page,i)=>({...page,content:React.isValidElement<{documentPage?:number}>(page.content)?React.cloneElement(page.content,{documentPage:i+1}):page.content}));
   const previewPages=workspaceMode==='preview'||view==='all'?orderedPages:orderedPages.filter(page=>page.section===view);
-  const fitPreviewWidth=()=>{const canvas=previewCanvas.current;if(!canvas||canvas.clientWidth===0||!previewPages.length)return;const style=getComputedStyle(canvas);const available=canvas.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight)-4;const width=previewPages.some(page=>page.landscape)?750:530;const height=previewPages.some(page=>!page.landscape)?750:530;const availableHeight=canvas.clientHeight-parseFloat(style.paddingTop)-parseFloat(style.paddingBottom)-4;setZoom(Math.max(10,Math.min(100,Math.floor(Math.min(available/width,Math.max(120,availableHeight)/height)*72))));};
+  const fitPreviewWidth=()=>{const canvas=previewCanvas.current;if(!canvas||canvas.clientWidth===0||!previewPages.length)return;const style=getComputedStyle(canvas);const available=canvas.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight)-4;const width=previewPages.some(page=>page.landscape)?750:530;setZoom(Math.max(10,Math.min(100,Math.floor(available/width*72))));};
   useEffect(()=>{const canvas=previewCanvas.current;if(!canvas)return;const observer=new ResizeObserver(()=>{fitPreviewWidth();});observer.observe(canvas);fitPreviewWidth();return ()=>observer.disconnect();},[view,workspaceMode,project.id,previewPages.some(page=>page.landscape),Boolean(previewPages.length)]);
   const exportData=():ExportData=>({title,subtitle,destination,audience,days,nights,summary,overviewHeadline,learningIntent,featureValue,featureLabel,coverImage,overviewImage,highlights,sampleClass,fee,currency,groupSize:pricingLanguage==='zh'?groupSizeZh:groupSize,clauses,language:pricingLanguage,showDates,dateFor,attractions,attractionPlacement,attractionLanguage,attractionLayout:attractionSheets,documentSections});
   const runExport=async(format:'pdf'|'docx')=>{

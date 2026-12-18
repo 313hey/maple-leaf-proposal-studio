@@ -64,3 +64,10 @@
 
 - Product ownership update: expanded the existing daily 09:00 automation to require an isolated browser walkthrough from fictional customer brief through PDF export, separate UX and technical findings, weekly public-product research, and before/after evidence for UI changes. Added root `AGENTS.md`; revised vision and roadmap around the brief + cost sheet + itinerary goal. No product UI or production data changed in this documentation update.
 - Validation of this documentation update: typecheck passed, 62/62 tests passed, and the production build passed. The first scheduled end-to-end browser walkthrough has not run yet.
+
+## 2026-12-18 (usability pass 2)
+- Itinerary grid: Tab / Shift+Tab moves to the next / previous cell for editing; help text mentions it.
+- Itinerary grid in split view is narrower (780px) so less sideways scrolling.
+- Preview opens fitted to the page width instead of the whole page height (was ~44%).
+- A project that never reached the cloud can now be deleted while offline; failed deletes say plainly the project was not deleted.
+- Checks: typecheck, 73/73 tests, build.

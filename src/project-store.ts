@@ -266,7 +266,7 @@ async function eraseProject(id:string):Promise<void> {
 }
 async function purgeProjectCache(ids:string[]):Promise<void>{if(!ids.length)return;const db=await database();await new Promise<void>((resolve,reject)=>{const tx=db.transaction([STORE,PENDING_PROJECTS],'readwrite');for(const id of ids){tx.objectStore(STORE).delete(id);tx.objectStore(PENDING_PROJECTS).delete(id)}tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error||new Error('清理已删除草稿缓存失败'))})}
 
-export async function removeProject(id:string):Promise<void>{if(cloudEnabled)await enqueueCloud(()=>deleteCloudRecords('studio_projects',[id]));const deleted=storedDeletedIds();deleted.add(id);storeDeletedIds(deleted);await enqueueLocal(async()=>{await eraseProject(id);await clearProjectPending(id)});}
+export async function removeProject(id:string):Promise<void>{if(cloudEnabled){const neverSynced=!(id in storedVersions())&&!cloudVersions.has(id);try{await enqueueCloud(()=>deleteCloudRecords('studio_projects',[id]))}catch(error){if(!neverSynced)throw error}}const deleted=storedDeletedIds();deleted.add(id);storeDeletedIds(deleted);await enqueueLocal(async()=>{await eraseProject(id);await clearProjectPending(id)});}
 
 export function getActiveProjectId():string|null {return localStorage.getItem(ACTIVE_KEY);}
 export function setActiveProjectId(id:string):void {localStorage.setItem(ACTIVE_KEY,id);}
