@@ -48,7 +48,7 @@ export function ResourceDrawer({attractions,projectImages,days,notice,onAdd,onUs
  const [picked,setPicked]=useState<Picked|null>(null),[uploads,setUploads]=useState<ProjectImage[]>([]);
  useEffect(()=>{
   let active=true;
-  void loadLocalAttractions().then(local=>{if(!active)return;setItems(current=>{const merged=new Map(current.map(item=>[item.id,item]));for(const cached of local){const previous=merged.get(cached.id);if(!previous||cached.updatedAt>previous.updatedAt)merged.set(cached.id,cached)}return [...merged.values()]});setLoading(false)}).catch(()=>{if(active)setLoading(false)});
+  void loadLocalAttractions().then(local=>{if(!active)return;setItems(current=>{const merged=new Map(current.map(item=>[item.id,item]));for(const cached of local){const previous=merged.get(cached.id);if(!previous||cached.updatedAt>previous.updatedAt)merged.set(cached.id,cached)}return [...merged.values()]});if(!cloudEnabled||local.length)setLoading(false)}).catch(()=>{if(active)setLoading(false)});
   if(cloudEnabled)void loadAttractionSummaries().then(summaries=>{if(!active)return;setItems(current=>{const byId=new Map(current.map(item=>[item.id,item]));const remote=summaries.map(summary=>mergeAttractionSummary(summary,byId.get(summary.id)));const ids=new Set(summaries.map(s=>s.id));return [...remote,...current.filter(item=>!ids.has(item.id))]});setError('');setLoading(false)}).catch(()=>{if(active){setError('暂时连不上云端资源库，先显示本机已有的景点。');setLoading(false)}});
   return ()=>{active=false};
  },[]);
@@ -68,7 +68,7 @@ export function ResourceDrawer({attractions,projectImages,days,notice,onAdd,onUs
   {tab==='attractions'?<>
    <label className="resource-search"><Search size={14}/><input value={query} onChange={event=>setQuery(event.target.value)} placeholder="搜索景点、城市或标签" aria-label="搜索资源库"/></label>
    {error&&<p className="resource-muted">{error}</p>}
-   <div className="resource-list">{loading&&!items.length?<p className="resource-muted">正在载入资源库…</p>:filtered.length===0?<p className="resource-muted">{items.length?'没有找到相关景点。':'资源库还没有景点。'}</p>:filtered.map(item=><AttractionCard key={item.id} item={item} added={addedIds.has(item.id)} open={open===item.id} detail={details[item.id]} onToggle={()=>toggle(item.id)} onAdd={()=>void add(item.id)} onPick={setPicked}/>)}</div>
+   <div className="resource-list">{loading&&!items.length?<p className="resource-muted">正在从云端载入资源库…</p>:filtered.length===0?<p className="resource-muted">{items.length?'没有找到相关景点。':'资源库还没有景点。'}</p>:filtered.map(item=><AttractionCard key={item.id} item={item} added={addedIds.has(item.id)} open={open===item.id} detail={details[item.id]} onToggle={()=>toggle(item.id)} onAdd={()=>void add(item.id)} onPick={setPicked}/>)}</div>
    <button className="resource-manage" onClick={onOpenLibrary}>管理资源库（新增、编辑景点）</button>
   </>:<>
    <label className="resource-upload"><ImagePlus size={15}/>上传图片<input type="file" accept="image/*" multiple hidden onChange={event=>{void upload(event.target.files);event.target.value=''}}/></label>
