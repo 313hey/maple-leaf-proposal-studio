@@ -1,7 +1,7 @@
 import { BrandLogo } from './BrandLogo';
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BookOpen, CalendarDays, Check, ChevronDown, CloudOff, ChevronLeft, ChevronRight, CircleHelp, Copy, FileDown, FileText, Globe2, ImagePlus, LayoutTemplate, MapPin, MousePointerClick, MoreHorizontal, PanelLeftClose, Library, Plus, Search, Settings2, Sparkles, Type, Users, WandSparkles, ZoomIn, ZoomOut } from 'lucide-react';
+import { Palette, BookOpen, CalendarDays, Check, ChevronDown, CloudOff, ChevronLeft, ChevronRight, CircleHelp, Copy, FileDown, FileText, Globe2, ImagePlus, LayoutTemplate, MapPin, MousePointerClick, MoreHorizontal, PanelLeftClose, Library, Plus, Search, Settings2, Sparkles, Type, Users, WandSparkles, ZoomIn, ZoomOut } from 'lucide-react';
 import './style.css';
 import './program.css';
 import './responsive.css';
@@ -23,6 +23,7 @@ import { ProjectListDialog } from './ProjectListDialog';
 import { AttractionsLibrary } from './AttractionsLibrary';
 import {applyAttractionSelection} from './attraction-selection';
 import {ResourceDrawer} from './ResourceDrawer';
+const DesignStudio=React.lazy(()=>import('./design/DesignStudio').then(module=>({default:module.DesignStudio})));
 import {ATTRACTION_DRAG_TYPE,IMAGE_DRAG_TYPE,appendName,imageDropTarget,imageTargetLabel,textDropSlot,type ImageDropTarget} from './canvas-drop';
 import {loadAttractionDetails} from './attractions-store';
 import type {Attraction} from './attractions-types';
@@ -62,7 +63,7 @@ const NO_ATTRACTIONS:AttractionSnapshot[]=[];
 type Section = 'Overview' | 'Highlights' | 'Attractions' | 'Learning objectives' | 'Daily itinerary' | 'Sample class' | 'Pricing & details';
 type Day = DayData;
 const starterProject=():ProjectData=>({...blankProject(),name:'新研学方案'});
-const hasProjectContent=(item:ProjectData)=>Boolean(item.title.trim()||item.subtitle.trim()||item.summary.trim()||item.destination.trim()||item.audience.trim()||item.coverImage||item.overviewImage||item.highlights.some(h=>h.title.trim()||h.text.trim()||h.image)||item.days.some(d=>d.title.trim()||d.morning.trim()||d.afternoon.trim()||d.evening.trim()||d.date||d.image)||item.sampleClass.rows.some(r=>r.cells.some(Boolean))||item.fee.trim()||item.groupSize.trim()||item.groupSizeZh.trim()||item.attractions?.length||Object.values(item.clauses).some(list=>list.some(c=>c.en.trim()||c.zh.trim())));
+const hasProjectContent=(item:ProjectData)=>Boolean(item.title.trim()||item.subtitle.trim()||item.summary.trim()||item.destination.trim()||item.audience.trim()||item.coverImage||item.overviewImage||item.highlights.some(h=>h.title.trim()||h.text.trim()||h.image)||item.days.some(d=>d.title.trim()||d.morning.trim()||d.afternoon.trim()||d.evening.trim()||d.date||d.image)||item.sampleClass.rows.some(r=>r.cells.some(Boolean))||item.fee.trim()||item.groupSize.trim()||item.groupSizeZh.trim()||item.attractions?.length||Object.values(item.clauses).some(list=>list.some(c=>c.en.trim()||c.zh.trim()))||Boolean(item.design?.pages.length));
 const WORKSPACE_MODE_KEY='maple-studio-workspace-mode-v2';
 const chapterFor:Record<DocumentSection,Section>={cover:'Overview',overview:'Overview',highlights:'Highlights',attractions:'Attractions',program:'Daily itinerary',itinerary:'Daily itinerary',sample:'Sample class',pricing:'Pricing & details'};
 function App() {
@@ -71,7 +72,7 @@ function App() {
   const [durationNotice,setDurationNotice]=useState('');
   const [itineraryMode,setItineraryMode]=useState<'table'|'detail'>('table');
   const [compactWorkspace,setCompactWorkspace]=useState(()=>window.innerWidth<900);
-  const [workspaceMode,setWorkspaceMode]=useState<'canvas'|'edit'|'split'|'preview'>(()=>{const saved=localStorage.getItem(WORKSPACE_MODE_KEY);if(window.innerWidth<900)return saved==='preview'?saved:'edit';return saved==='edit'||saved==='preview'||saved==='split'?saved:'canvas'});
+  const [workspaceMode,setWorkspaceMode]=useState<'canvas'|'edit'|'split'|'preview'|'design'>(()=>{const saved=localStorage.getItem(WORKSPACE_MODE_KEY);if(window.innerWidth<900)return saved==='preview'?saved:'edit';return saved==='edit'||saved==='preview'||saved==='split'||saved==='design'?saved:'canvas'});
   const [panelOpen,setPanelOpen]=useState(false);
   const [resourceOpen,setResourceOpenState]=useState(()=>localStorage.getItem('maple-studio-resources-open')!=='0');
   const setResourceOpen=(open:boolean)=>{setResourceOpenState(open);localStorage.setItem('maple-studio-resources-open',open?'1':'0')};
@@ -85,7 +86,7 @@ function App() {
   const projectMenu=useRef<HTMLDetailsElement>(null);
   useEffect(()=>{const close=(event:PointerEvent)=>{if(projectMenu.current&&!projectMenu.current.contains(event.target as Node))projectMenu.current.open=false};const escape=(event:KeyboardEvent)=>{if(event.key==='Escape'&&projectMenu.current)projectMenu.current.open=false};document.addEventListener('pointerdown',close);document.addEventListener('keydown',escape);return ()=>{document.removeEventListener('pointerdown',close);document.removeEventListener('keydown',escape)}},[]);
   useEffect(()=>{localStorage.setItem(WORKSPACE_MODE_KEY,workspaceMode)},[workspaceMode]);
-  useEffect(()=>{const media=window.matchMedia('(max-width:899px)');const update=()=>{setCompactWorkspace(media.matches);if(media.matches)setWorkspaceMode(mode=>mode==='split'||mode==='canvas'?'edit':mode)};media.addEventListener('change',update);return ()=>media.removeEventListener('change',update)},[]);
+  useEffect(()=>{const media=window.matchMedia('(max-width:899px)');const update=()=>{setCompactWorkspace(media.matches);if(media.matches)setWorkspaceMode(mode=>mode==='split'||mode==='canvas'||mode==='design'?'edit':mode)};media.addEventListener('change',update);return ()=>media.removeEventListener('change',update)},[]);
   const [settingsOpen,setSettingsOpen]=useState(false);
   const [section, setSection] = useState<Section>('Overview');
   const [view, setView] = useState<'cover' | 'overview' | 'highlights' | 'attractions' | 'itinerary' | 'program' | 'sample' | 'pricing' | 'all'>('cover');
@@ -381,8 +382,10 @@ function App() {
       <header className="topbar">
         <details className="project-switcher" ref={projectMenu}><summary aria-label="切换项目"><strong>{projectLabel(project)}</strong><ChevronDown size={14}/></summary><div><span>最近方案</span>{projects.slice(0,5).map(item=><button key={item.id} className={item.id===project.id?'current':''} onClick={()=>activateProject(item)}>{projectLabel(item)}</button>)}<button onClick={createProject} disabled={!hydrated}><Plus size={14}/> 新建方案</button><button onClick={()=>{if(projectMenu.current)projectMenu.current.open=false;setProjectListOpen(true)}}>管理所有方案</button></div></details>
         <div className="workspace-modes" role="group" aria-label="工作空间模式">{([['canvas','画布编辑',<MousePointerClick size={14}/>],['edit','专注编辑',<PanelLeftClose size={14}/>],['split','分栏预览',<LayoutTemplate size={14}/>],['preview','全屏预览',<FileText size={14}/>]] as const).map(([id,label,icon])=><button key={id} aria-pressed={workspaceMode===id} disabled={(id==='split'||id==='canvas')&&compactWorkspace} title={(id==='split'||id==='canvas')&&compactWorkspace?'窄屏请使用专注编辑或全屏预览':label} onClick={()=>{setInlineEdit(null);setWorkspaceMode(id)}}>{icon}<span>{label}</span></button>)}</div>
-        <div className="top-actions"><span className={`save-state${saveStatus==='error'?' is-error':''}`} role="status" title={saveStatus==='error'?saveError:undefined}>{saveStatus==='error'?<CloudOff size={14}/>:<Check size={14}/>}{saveStatus==='saved'?'已自动保存':saveStatus==='saving'?'正在保存…':saveStatus==='local'?'仅本机保存，等待云端同步':saveStatus==='loading'?'正在读取项目…':syncErrorSummary(saveError)}</span><details className="mobile-main-menu"><summary aria-label="主导航"><MoreHorizontal size={18}/></summary><div><button onClick={()=>setProjectListOpen(true)}>我的方案</button><button onClick={()=>setContentLibraryOpen(true)}>资源库</button><button onClick={()=>setSettingsOpen(true)}>设置</button></div></details><button className="export-primary" onClick={()=>{setExportError('');setExportOpen(true)}}><FileDown size={16}/> 导出方案</button></div>
+        <button className={`design-mode-entry${workspaceMode==='design'?' is-on':''}`} aria-pressed={workspaceMode==='design'} disabled={compactWorkspace} title={compactWorkspace?'新版设计需要宽一点的屏幕':'新版设计：像 Canva 一样自由排版'} onClick={()=>{setInlineEdit(null);setWorkspaceMode(workspaceMode==='design'?'canvas':'design')}}><Palette size={14}/><span>新版设计</span><b>新</b></button>
+        <div className="top-actions"><span className={`save-state${saveStatus==='error'?' is-error':''}`} role="status" title={saveStatus==='error'?saveError:undefined}>{saveStatus==='error'?<CloudOff size={14}/>:<Check size={14}/>}{saveStatus==='saved'?'已自动保存':saveStatus==='saving'?'正在保存…':saveStatus==='local'?'仅本机保存，等待云端同步':saveStatus==='loading'?'正在读取项目…':syncErrorSummary(saveError)}</span><details className="mobile-main-menu"><summary aria-label="主导航"><MoreHorizontal size={18}/></summary><div><button onClick={()=>setProjectListOpen(true)}>我的方案</button><button onClick={()=>setContentLibraryOpen(true)}>资源库</button><button onClick={()=>setSettingsOpen(true)}>设置</button></div></details>{workspaceMode!=='design'&&<button className="export-primary" onClick={()=>{setExportError('');setExportOpen(true)}}><FileDown size={16}/> 导出方案</button>}</div>
       </header>
+      {workspaceMode==='design'?<React.Suspense fallback={<div className="design-loading">正在打开新版设计…</div>}><DesignStudio project={project} onChange={doc=>field('design')(doc)} onOpenLibrary={()=>{setReplaceAttractionId(null);setContentLibraryOpen(true)}}/></React.Suspense>:
       <div className={`workspace mode-${workspaceMode} ${panelOpen?'panel-open':''} ${(section==='Daily itinerary'&&itineraryMode==='table')||section==='Sample class'?'wide-editor':''}`}>
         <nav className="chapter-nav" aria-label="方案章节"><span>方案内容</span>{navigationSections.map(id=><button key={id} className={activeNavigation===id?'selected':''} onClick={()=>openSection(id)}>{sectionName(id)}</button>)}<button className="manage-sections" onClick={()=>setStructureOpen(true)}>＋ 管理内容板块</button></nav>
         <section className="editor">
@@ -415,7 +418,7 @@ function App() {
           <div className="preview-footer"><span><span className="green-dot"/> 实时预览</span>{(view==='attractions'||workspaceMode==='preview')&&selectedSections.includes('attractions')&&<button className="attraction-lang-button" onClick={()=>setAttractionLanguage(attractionLanguage==='en'?'zh':'en')}>{attractionLanguage==='en'?'English · 切换中文':'中文 · Switch English'}</button>}</div>
         </section>
         {workspaceMode==='canvas'&&resourceOpen&&<ResourceDrawer attractions={attractions} projectImages={projectImages} days={days.length} notice={resourceNotice} onAdd={addResourceAttraction} onUseImage={placeImage} onOpenLibrary={()=>{setLibraryMode('manage');setLibraryOpen(true)}} onClose={()=>setResourceOpen(false)}/>}
-      </div>
+      </div>}
     </main>
     {settingsOpen&&<div className="studio-settings-backdrop" onClick={()=>setSettingsOpen(false)}><section className="studio-settings" role="dialog" aria-modal="true" aria-label="设置" onClick={event=>event.stopPropagation()}><header><h2>设置与数据</h2><button onClick={()=>setSettingsOpen(false)}>关闭</button></header><CloudSyncPanel/><details><summary>项目备份与恢复</summary><ProjectBackupPanel projects={[project,...projects.filter(p=>p.id!==project.id)]} loadAllProjects={loadAllProjectsForBackup} loadLocalProjects={loadLocalProjectsForBackup} onRestore={restoreProjects}/></details><h3>资源库备份</h3><p>独立课表库请在「资源库 → 课程表模板 → 更多」备份。项目备份只包含项目内课表副本。</p><button onClick={()=>{setSettingsOpen(false);setClassLibraryOpen(true)}}>打开课表模板库</button><h3>景点资源备份</h3><p>在景点库右上角「更多」中导出或恢复包含图片的完整资源备份。恢复时会更新同 ID 资料。</p><button onClick={()=>{setSettingsOpen(false);setReplaceAttractionId(null);setLibraryMode('manage');setLibraryOpen(true)}}>打开景点资源库</button><details><summary>当前能力说明</summary><p>内容板块可在章节导航底部管理，隐藏不删除内容。</p><p>顶部可切换专注编辑、分栏预览和全屏预览；分栏时可拖动编辑区右边缘调整宽度。图片与文案较长时，请在导出前检查分页。</p></details></section></div>}
     {attractionLayout.probe}

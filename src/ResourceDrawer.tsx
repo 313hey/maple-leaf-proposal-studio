@@ -10,7 +10,7 @@ import {readImage} from './image-utils';
 type Picked={src:string;label:string};
 type ProjectImage={src:string;label:string};
 
-function useCardImage(item:AttractionSyncItem){
+export function useCardImage(item:AttractionSyncItem){
  const ref=useRef<HTMLDivElement>(null);const [src,setSrc]=useState('');
  useEffect(()=>{let active=true;const local=item.summaryOnly?'':imageFor(item);setSrc(local||item.previewImage||'');if(local||!cloudEnabled||!item.summaryOnly)return;const load=()=>void loadCloudAttractionImage(item.id).then(image=>{if(active)setSrc(image)}).catch(()=>{});const node=ref.current;if(!node||!('IntersectionObserver'in window)){load();return()=>{active=false}}const observer=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting)){observer.disconnect();load()}},{rootMargin:'180px'});observer.observe(node);return()=>{active=false;observer.disconnect()}},[item.id,item.updatedAt,item.summaryOnly,item.previewImage]);
  return {ref,src};

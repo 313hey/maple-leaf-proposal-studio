@@ -3,6 +3,7 @@ import type { Clause, ClauseKind, ClauseLanguage } from './clauses';
 import type { Highlight } from './proposal-types';
 import type { SampleClassData } from './sample-class';
 import type { AttractionSnapshot } from './attractions-types';
+import type { DesignDoc } from './design/model';
 import {cloudEnabled,cloudMigrationComplete,deleteCloudRecords,loadCloudRecords,saveCloudRecords,loadCloudProjectSummaries,loadCloudProjectDetail,saveCloudProjectIfUnchanged,type ProjectCloudSummary} from './cloud-store.ts';
 import {pendingSyncDecision,reconcileProjectDirectory} from './project-reconcile.ts';
 
@@ -38,6 +39,8 @@ export type ProjectData = {
   pricingLanguage:ClauseLanguage;
   attractions?:AttractionSnapshot[];
   sectionOrder?:string[];
+  /** Free-form design made in the new design canvas. Optional, so older projects load unchanged. */
+  design?:DesignDoc;
   hiddenSections?:string[];
   programmeType?:string;
   attractionPlacement?:'afterHighlights'|'afterItinerary'|'beforePricing';

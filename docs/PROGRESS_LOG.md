@@ -95,3 +95,12 @@
 - Preview opens fitted to the page width instead of the whole page height (was ~44%).
 - A project that never reached the cloud can now be deleted while offline; failed deletes say plainly the project was not deleted.
 - Checks: typecheck, 73/73 tests, build.
+
+## 2026-12-18 (new design canvas, separate entry)
+- Product owner asked for a rebuilt editor "the way you think is better", and agreed it can go live as a separate entry with the old editor unchanged.
+- New "新版设计" button next to the workspace modes opens a free-form design canvas (`src/design/`): every text, picture, shape and logo can be moved, resized, rotated, layered, locked, aligned and distributed, with snapping guides, multi-select, undo/redo and keyboard shortcuts.
+- Templates (three covers, overview, highlights, attractions, attraction feature, day pages, itinerary list, pricing, closing, blank) fill in the proposal's own content; "用方案内容生成整套" builds a whole set from the proposal. Missing content is marked and the PDF export warns about it.
+- Left panels: templates, text styles, elements, attractions (project's chosen ones plus the full library, with images and blurbs that can be dragged in), images, layers.
+- PDF export renders the design pages directly; the old export is unchanged.
+- The design is stored as an optional `design` field on the same project, so older projects and the old editor are unaffected.
+- Checks: typecheck, 89/89 tests (12 new design tests), build. The design editor is lazy-loaded (82 kB JS).

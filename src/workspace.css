@@ -147,3 +147,10 @@
 .resource-place-targets{display:flex;flex-wrap:wrap;gap:5px;max-height:96px;overflow:auto}.resource-place-targets button{border:1px solid #e2dcd4;background:#fff;border-radius:999px;padding:4px 10px;font-size:12px;color:#5d4034;cursor:pointer}.resource-place-targets button:hover{border-color:#8a2018;color:#8a2018}
 .mode-canvas .drop-hover{outline:3px dashed #8a2018 !important;outline-offset:2px;background-color:#8a201812}
 @media(max-width:1180px){.resource-drawer{width:260px}}
+/* Separate entry for the new design canvas */
+.design-mode-entry{display:flex;align-items:center;gap:6px;flex:none;border:1px solid #ead7cf;background:#fff;color:#8a2018;border-radius:6px;padding:7px 10px;font-size:11px;font-weight:700;white-space:nowrap;cursor:pointer}
+.design-mode-entry b{background:#8a2018;color:#fff;border-radius:8px;font-size:9px;padding:1px 5px;line-height:1.4}
+.design-mode-entry.is-on{background:#8a2018;color:#fff;border-color:#8a2018}
+.design-mode-entry.is-on b{background:#fff;color:#8a2018}
+.design-mode-entry:disabled{opacity:.35;cursor:default}
+.design-loading{flex:1;display:grid;place-items:center;color:#9a948e;font-size:13px;background:#eeebe7}
